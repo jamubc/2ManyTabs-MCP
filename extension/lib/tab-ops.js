@@ -1,3 +1,11 @@
+export const PAGE_ACCESS = { permissions: ['scripting'], origins: ['*://*/*'] };
+
+async function requirePageAccess() {
+  if (!(await browser.permissions.contains(PAGE_ACCESS))) {
+    throw new Error('Page access is off. The user can turn it on in the 2ManyTabs MCP extension popup.');
+  }
+}
+
 function hasTabGroups() {
   return typeof browser !== 'undefined' && !!browser.tabGroups;
 }
@@ -210,6 +218,8 @@ export async function getTabText(tabId) {
     throw new Error('Provide a numeric tab ID.');
   }
 
+  await requirePageAccess();
+
   const tab = await browser.tabs.get(tabId);
   if (!tab) {
     throw new Error(`Tab with ID ${tabId} not found.`);
@@ -245,6 +255,8 @@ export async function executeScript(tabId, script, world = 'ISOLATED') {
   if (typeof script !== 'string' || !script.trim()) {
     throw new Error('Provide a non-empty script string to execute.');
   }
+
+  await requirePageAccess();
 
   const tab = await browser.tabs.get(tabId);
   if (!tab) {

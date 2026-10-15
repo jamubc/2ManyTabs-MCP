@@ -112,8 +112,10 @@ Tab ids look like `chrome:12` or `firefox:34`, and several browsers can be conne
 | `snapshot_tabs` | Saves a record of every open tab (title, link, window, group, pinned, last used) to a file on your computer |
 | `reopen_tabs` | Reopens tabs from a saved record that are no longer open, with `match` and `dry_run` |
 | `list_tabs` | Lists open tabs across browsers, grouped by domain or window, with `query`, `duplicates_only`, `browser` and `show_urls`; shows up to 1,000 tabs and says when there are more |
-| `execute_script` | Runs JavaScript in a tab (Firefox only), in the `ISOLATED` or `MAIN` world, and returns the result |
-| `get_tab_text` | Returns the body text of a loaded tab |
+| `execute_script` | Runs JavaScript in a tab (Firefox only), in the `ISOLATED` or `MAIN` world, and returns the result. Needs page access |
+| `get_tab_text` | Returns the body text of a loaded tab. Needs page access |
+
+**Page access** is off by default, so the extension can't read or script web pages. Turn it on in the extension popup when you want `get_tab_text` or `execute_script`; the browser asks you to allow access to all sites. Turn it off again to take that access back.
 | `close_tabs` | Closes tabs by `tab_ids`, `match` or `duplicates`, with `dry_run` to preview. Leaves pinned tabs unless asked, and needs `expected_count` to close more than 10 |
 | `open_tabs` | Opens the given `urls`, adding `https://` when no scheme is present |
 | `activate_tab` | Brings a tab to the foreground and focuses its window |
@@ -135,10 +137,10 @@ Ask your agent in plain words. Some things to try:
 | "How many tabs do I have open, and on which sites?" | A count per site across every connected browser |
 | "Close my duplicate tabs" | Previews the duplicates, then closes them once you agree |
 | "Group my GitHub tabs and call the group Work" | Creates a named tab group |
-| "Summarise the article in my current tab" | Reads the page text and summarises it |
+| "Summarise the article in my current tab" | Reads the page text and summarises it (needs page access) |
 | "Find the tab with my flight booking and bring it to the front" | Searches titles and addresses, then switches to it |
 | "Open the docs for React, Vue and Svelte" | Opens each site in a new tab |
-| "Get every image link on this page" (Firefox) | Runs a script in the tab and returns the links |
+| "Get every image link on this page" (Firefox) | Runs a script in the tab and returns the links (needs page access) |
 
 ## Cleaning up lots of tabs
 

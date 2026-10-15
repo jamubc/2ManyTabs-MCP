@@ -1,3 +1,5 @@
+import { PAGE_ACCESS } from '../../lib/tab-ops.js';
+
 const SVG = 'http://www.w3.org/2000/svg';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -181,6 +183,21 @@ document.getElementById('powerToggle').addEventListener('change', (e) => {
   browser.storage.local.set({ enabled: e.target.checked });
 });
 
+const pageAccessToggle = document.getElementById('pageAccessToggle');
+
+async function renderPageAccess() {
+  pageAccessToggle.checked = await browser.permissions.contains(PAGE_ACCESS);
+}
+
+pageAccessToggle.addEventListener('change', () => {
+  // permissions.request must run synchronously inside the click, so no await before it.
+  const change = pageAccessToggle.checked
+    ? browser.permissions.request(PAGE_ACCESS)
+    : browser.permissions.remove(PAGE_ACCESS);
+  change.catch(() => {}).finally(renderPageAccess);
+});
+
 load();
+renderPageAccess();
 renderTabs();
 setInterval(renderLastCall, 1000);

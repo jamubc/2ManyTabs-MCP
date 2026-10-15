@@ -21,3 +21,5 @@ AI client ◄──stdio──► MCP host ──WebSocket :9876──► browse
 - Extension connections must carry a `chrome-extension://` or `moz-extension://` origin. Other origins are closed with code `4003`.
 - Follower connections to `/peer` must carry no `Origin` header, which keeps web pages out.
 - Nothing leaves the machine.
+- `scripting` and `*://*/*` are optional permissions, granted only through the popup's "Page access" switch. Without them `get_tab_text` and `execute_script` are refused in the extension.
+- The extension refuses `execute_script` in any browser but Firefox, whatever the host sends.

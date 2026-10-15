@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Security
+- **Page access is opt-in.** `scripting` and `*://*/*` are now optional permissions, granted from a "Page access" switch in the popup. Until then `get_tab_text` and `execute_script` are refused by the extension.
+- The extension refuses `execute_script` outside Firefox itself, instead of relying on the host to block it.
+
 ## [3.1.1] - 2026-11-14
 
 ### Security

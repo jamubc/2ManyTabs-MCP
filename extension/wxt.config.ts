@@ -9,10 +9,14 @@ export default defineConfig({
       'tabs',
       'storage',
       'alarms',
-      'scripting',
       'tabGroups',
     ],
-    host_permissions: ['http://localhost/*', 'http://127.0.0.1/*', '*://*/*'],
+    host_permissions: ['http://localhost/*', 'http://127.0.0.1/*'],
+    // Page access (get_tab_text, execute_script): granted from the popup, off by default.
+    // MV2 (Firefox) has no optional_host_permissions; origins go in optional_permissions.
+    ...(browser === 'firefox'
+      ? { optional_permissions: ['scripting', '*://*/*'] }
+      : { optional_permissions: ['scripting'], optional_host_permissions: ['*://*/*'] }),
     ...(browser === 'firefox' ? {
       browser_specific_settings: {
         gecko: {

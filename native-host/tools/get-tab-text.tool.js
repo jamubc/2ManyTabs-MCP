@@ -7,6 +7,7 @@ export const getTabTextTool = {
   description:
     'Extract the plain body text content of a loaded browser tab using scripting. ' +
     'This allows reading and analyzing tab contents (e.g. for summarization or classification). ' +
+    'Needs "Page access", which the user turns on in the extension popup; it is off by default. ' +
     'Note: Fails on restricted internal browser pages (e.g., chrome://, edge://, or extensions) or if the tab is not loaded.',
   annotations: {
     readOnlyHint: true,

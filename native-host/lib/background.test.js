@@ -37,6 +37,9 @@ function makeBrowser() {
     windows: {
       update: async () => {},
     },
+    permissions: {
+      contains: async () => true,
+    },
   };
 }
 
@@ -231,6 +234,18 @@ describe('getTabText', () => {
     await assert.rejects(() => getTabText(1), /not found/);
   });
 
+  it('refuses without page access, before touching the tab', async () => {
+    let touched = false;
+    browser.permissions.contains = async (p) => {
+      assert.deepEqual(p, { permissions: ['scripting'], origins: ['*://*/*'] });
+      return false;
+    };
+    browser.tabs.get = async () => { touched = true; return { url: 'https://example.com' }; };
+    await assert.rejects(() => getTabText(1), /Page access is off/);
+    assert.equal(touched, false);
+    browser.permissions.contains = async () => true;
+  });
+
   it('throws for restricted chrome:// URLs', async () => {
     browser.tabs.get = async () => ({ url: 'chrome://extensions' });
     await assert.rejects(() => getTabText(1), /restricted/);
@@ -273,6 +288,16 @@ describe('executeScript', () => {
   it('throws when tab is not found', async () => {
     browser.tabs.get = async () => null;
     await assert.rejects(() => executeScript(999, 'return 1;'), /not found/);
+  });
+
+  it('refuses without page access', async () => {
+    let ran = false;
+    browser.permissions.contains = async () => false;
+    browser.tabs.get = async () => ({ url: 'https://example.com' });
+    browser.scripting.executeScript = async () => { ran = true; return []; };
+    await assert.rejects(() => executeScript(1, '1'), /Page access is off/);
+    assert.equal(ran, false);
+    browser.permissions.contains = async () => true;
   });
 
   it('throws for restricted chrome:// URLs', async () => {
