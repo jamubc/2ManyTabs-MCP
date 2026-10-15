@@ -119,7 +119,10 @@ export default defineBackground(() => {
       case 'activate_tab':    return activateTab(msg.tab_id);
       case 'update_tab':      return updateTab(msg.tab_id, msg.url, msg.pinned, msg.muted);
       case 'get_tab_text':    return getTabText(msg.tab_id);
-      case 'execute_script':  return executeScript(msg.tab_id, msg.script, msg.world);
+      case 'execute_script':
+        // The host refuses this for Chrome too; the extension must not rely on that.
+        if (BROWSER_TYPE !== 'firefox') throw new Error('execute_script is only available in Firefox.');
+        return executeScript(msg.tab_id, msg.script, msg.world);
       case 'ping':            return { pong: true };
       default:
         throw new Error(`Unknown action: ${msg.action}`);
