@@ -15,16 +15,16 @@ Important notes:
 ## Install
 
 - [Browser Extension](https://github.com/jamubc/2ManyTabs-MCP/tree/main/extension): Build with WXT (`cd extension && npm install && npm run build` for Chrome, `npm run build:firefox` for Firefox), then load the unpacked build from `.output/chrome-mv3/` (`chrome://extensions`, Developer mode, "Load unpacked") or `.output/firefox-mv2/` (`about:debugging#/runtime/this-firefox`, "Load Temporary Add-on…").
-- [MCP Host via npx](https://www.npmjs.com/package/2manytabs-mcp-host): Run `npx -y 2manytabs-mcp-host`, no global install needed.
-- [Claude Code](https://github.com/jamubc/2ManyTabs-MCP): `claude mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host`
-- [Claude Desktop](https://github.com/jamubc/2ManyTabs-MCP): Add to `claude_desktop_config.json` with command `npx` and args `["-y", "2manytabs-mcp-host"]`.
+- [MCP Host via npx](https://www.npmjs.com/package/2manytabs-mcp-host): Run `npx -y 2manytabs-mcp-host@3.1.0`, no global install needed.
+- [Claude Code](https://github.com/jamubc/2ManyTabs-MCP): `claude mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host@3.1.0`
+- [Claude Desktop](https://github.com/jamubc/2ManyTabs-MCP): Add to `claude_desktop_config.json` with command `npx` and args `["-y", "2manytabs-mcp-host@3.1.0"]`.
 - [VS Code / Copilot Chat](https://code.visualstudio.com/docs/copilot/customization/mcp-servers): Add to `.vscode/mcp.json` with the same command/args block.
 - [Cursor](https://github.com/jamubc/2ManyTabs-MCP): Add to `.cursor/mcp.json` or Settings → MCP.
 - [Windsurf](https://windsurf.com/university/general-education/intro-to-mcp): Add to `mcp_config.json` or Settings → Cascade → MCP.
 - [Continue](https://docs.continue.dev/customize/mcp-tools): Add to `.continue/config.json` or `.continue/mcpServers/`.
 - [Cline](https://docs.cline.bot/mcp/mcp-overview): Add via the MCP Servers panel.
-- [Hermes Agent](https://github.com/all-in-aigen/hermes): `hermes mcp add 2manytabs-mcp --command "npx -y 2manytabs-mcp-host"`
-- Any stdio MCP client: Point it at `npx -y 2manytabs-mcp-host`.
+- [Hermes Agent](https://github.com/all-in-aigen/hermes): `hermes mcp add 2manytabs-mcp --command "npx -y 2manytabs-mcp-host@3.1.0"`
+- Any stdio MCP client: Point it at `npx -y 2manytabs-mcp-host@3.1.0`.
 
 ## Tools
 
