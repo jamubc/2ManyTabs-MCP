@@ -22,5 +22,6 @@ AI client ◄──stdio──► MCP host ──WebSocket :9876──► browse
 - Follower connections to `/peer` must carry no `Origin` header, which keeps web pages out.
 - Every connection is paired. Hosts share a random code in an owner-only file in the app-data folder (`lib/auth.js`); the user pastes it into the extension popup once. On connect the host sends a `challenge` nonce, the client answers with `auth` (its own nonce and an HMAC-SHA256 of the host's nonce), and the host replies `welcome` with an HMAC of the client's nonce. A wrong or missing client proof closes the socket with `4001`; a wrong host proof, closed by the client, with `4002`. Nothing else is sent or obeyed until both sides have proved the code, so another local program can neither call the browser nor pose as the host when the port is free.
 - Nothing leaves the machine.
-- `scripting` and `*://*/*` are optional permissions, granted only through the popup's "Page access" switch. Without them `get_tab_text` and `execute_script` are refused in the extension.
+- `scripting` and `*://*/*` are optional permissions, granted only through the popup's "Read pages" switch. Without them `get_tab_text` and `execute_script` are refused in the extension.
+- `execute_script` also needs "Run scripts", a popup switch stored in extension storage (`runScripts`), which hosts cannot write. Removing the permissions turns it off.
 - The extension refuses `execute_script` in any browser but Firefox, whatever the host sends.

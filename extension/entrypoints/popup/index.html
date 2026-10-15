@@ -294,6 +294,13 @@
       word-break: break-all;
     }
 
+    .setting[hidden] { display: none; }
+
+    .toggle-input:disabled + .toggle-slider {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
     .setting .toggle-container {
       position: relative;
       top: auto;
@@ -374,11 +381,21 @@
     </div>
     <div class="setting">
       <div>
-        <div class="setting-name">Page access</div>
-        <div class="setting-hint">Lets the agent read page text and run scripts</div>
+        <div class="setting-name">Read pages</div>
+        <div class="setting-hint">Lets the agent read the text of any page</div>
       </div>
-      <label class="toggle-container" aria-label="Let the agent read page text and run scripts">
+      <label class="toggle-container" aria-label="Let the agent read the text of any page">
         <input type="checkbox" id="pageAccessToggle" class="toggle-input">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="setting" id="runScriptsRow" hidden>
+      <div>
+        <div class="setting-name">Run scripts</div>
+        <div class="setting-hint">Lets the agent run JavaScript in any page, as you. Needs Read pages</div>
+      </div>
+      <label class="toggle-container" aria-label="Let the agent run JavaScript in any page">
+        <input type="checkbox" id="runScriptsToggle" class="toggle-input">
         <span class="toggle-slider"></span>
       </label>
     </div>

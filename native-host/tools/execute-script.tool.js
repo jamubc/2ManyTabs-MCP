@@ -10,7 +10,7 @@ export const executeScriptTool = {
     'Execute a JavaScript expression or script in the context of an open browser tab and return the serialized result. ' +
     'Useful for pulling elements from pages (e.g. images, links, tables, article bodies), clicking elements, or extracting dynamic DOM state. ' +
     'Firefox only: Chrome tabs return an error, so use a firefox: tab id. ' +
-    'Needs "Page access", which the user turns on in the extension popup; it is off by default. ' +
+    'Needs "Read pages" and "Run scripts", which the user turns on in the extension popup; both are off by default. ' +
     'Fails on restricted system URLs (e.g. chrome://, about:, extensions).',
   annotations: {
     readOnlyHint: false,

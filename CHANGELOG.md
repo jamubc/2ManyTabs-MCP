@@ -6,7 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 - **The extension and hosts are paired.** Run `2manytabs-mcp-host pair` and paste the code into the popup once. Every bridge connection proves the code in both directions before anything else happens, so other local programs can no longer drive the browser through `/peer` or a fake extension, nor pose as the host while port 9876 is free. **Breaking:** an unpaired extension does not connect; host and extension must both be this version or newer.
-- **Page access is opt-in.** `scripting` and `*://*/*` are now optional permissions, granted from a "Page access" switch in the popup. Until then `get_tab_text` and `execute_script` are refused by the extension.
+- **Page access is opt-in.** `scripting` and `*://*/*` are now optional permissions, granted from a "Read pages" switch in the popup. Until then `get_tab_text` and `execute_script` are refused by the extension.
+- **Running scripts is a separate switch.** `execute_script` also needs "Run scripts" (Firefox only), off by default and turned off again whenever page access is removed.
 - The extension refuses `execute_script` outside Firefox itself, instead of relying on the host to block it.
 
 ## [3.1.1] - 2026-11-14

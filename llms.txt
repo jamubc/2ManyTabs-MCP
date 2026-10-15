@@ -6,7 +6,7 @@ Two components: a **browser extension** (built with [WXT](https://wxt.dev) as on
 
 Important notes:
 - Supports concurrent multi-browser sessions: Chrome with 100 tabs + Firefox with multiple windows can run simultaneously. Tabs are identified with optional browser prefixes (e.g. `chrome:12` or `firefox:34`).
-- Supports running JavaScript directly in browser tabs via `execute_script` (useful for pulling images, links, tables, or dynamic DOM elements). `execute_script` and `get_tab_text` need "Page access", an optional permission the user grants in the extension popup; it is off by default.
+- Supports running JavaScript directly in browser tabs via `execute_script` (useful for pulling images, links, tables, or dynamic DOM elements). `get_tab_text` needs "Read pages", an optional permission the user grants in the extension popup; `execute_script` also needs the separate "Run scripts" switch (Firefox only). Both are off by default.
 - Multiple MCP clients can share the same browsers. Host processes self-organize with an owner/follower pattern: one binds port 9876, the rest proxy through it. On owner death, followers re-elect automatically.
 - Requires Chrome (or any Chromium browser) or Firefox, Node >= 18, and an available loopback port 9876.
 - The extension and hosts are paired: run `npx -y 2manytabs-mcp-host@3.1.0 pair` and paste the printed code into the extension popup once. Both sides prove the code with an HMAC challenge before any call is sent or obeyed.

@@ -1,8 +1,16 @@
-import { PAGE_ACCESS } from './permissions.js';
+import { PAGE_ACCESS, RUN_SCRIPTS_KEY } from './permissions.js';
 
 async function requirePageAccess() {
   if (!(await browser.permissions.contains(PAGE_ACCESS))) {
-    throw new Error('Page access is off. The user can turn it on in the 2ManyTabs MCP extension popup.');
+    throw new Error('Reading pages is off. The user can turn on "Read pages" in the 2ManyTabs MCP extension popup.');
+  }
+}
+
+async function requireRunScripts() {
+  await requirePageAccess();
+  const { [RUN_SCRIPTS_KEY]: allowed } = await browser.storage.local.get(RUN_SCRIPTS_KEY);
+  if (allowed !== true) {
+    throw new Error('Running scripts is off. The user can turn on "Run scripts" in the 2ManyTabs MCP extension popup.');
   }
 }
 
@@ -256,7 +264,7 @@ export async function executeScript(tabId, script, world = 'ISOLATED') {
     throw new Error('Provide a non-empty script string to execute.');
   }
 
-  await requirePageAccess();
+  await requireRunScripts();
 
   const tab = await browser.tabs.get(tabId);
   if (!tab) {

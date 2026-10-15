@@ -1,4 +1,4 @@
-import { PAGE_ACCESS } from '../../lib/permissions.js';
+import { PAGE_ACCESS, RUN_SCRIPTS_KEY } from '../../lib/permissions.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -217,9 +217,17 @@ document.getElementById('pairForm').addEventListener('submit', (e) => {
 });
 
 const pageAccessToggle = document.getElementById('pageAccessToggle');
+const runScriptsToggle = document.getElementById('runScriptsToggle');
+
+// Only Firefox can run script text from an extension, so only its build shows the switch.
+document.getElementById('runScriptsRow').hidden = import.meta.env.BROWSER !== 'firefox';
 
 async function renderPageAccess() {
-  pageAccessToggle.checked = await browser.permissions.contains(PAGE_ACCESS);
+  const readPages = await browser.permissions.contains(PAGE_ACCESS);
+  const { [RUN_SCRIPTS_KEY]: runScripts } = await browser.storage.local.get(RUN_SCRIPTS_KEY);
+  pageAccessToggle.checked = readPages;
+  runScriptsToggle.disabled = !readPages;
+  runScriptsToggle.checked = readPages && runScripts === true;
 }
 
 pageAccessToggle.addEventListener('change', () => {
@@ -228,6 +236,10 @@ pageAccessToggle.addEventListener('change', () => {
     ? browser.permissions.request(PAGE_ACCESS)
     : browser.permissions.remove(PAGE_ACCESS);
   change.catch(() => {}).finally(renderPageAccess);
+});
+
+runScriptsToggle.addEventListener('change', () => {
+  browser.storage.local.set({ [RUN_SCRIPTS_KEY]: runScriptsToggle.checked }).finally(renderPageAccess);
 });
 
 load();

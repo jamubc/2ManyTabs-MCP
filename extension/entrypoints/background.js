@@ -4,6 +4,7 @@ import {
   executeScript,
 } from '../lib/tab-ops.js';
 import { startHandshake, BAD_PAIRING, BAD_HOST } from '../lib/pairing.js';
+import { RUN_SCRIPTS_KEY } from '../lib/permissions.js';
 
 const WS_URL = 'ws://127.0.0.1:9876';
 const ALARM_NAME = '2manytabs-mcp-reconnect';
@@ -113,6 +114,12 @@ export default defineBackground(() => {
 
   browser.runtime.onStartup.addListener(() => {
     connect();
+  });
+
+  // Taking back page access, from the popup or the browser's settings, also turns scripts off,
+  // so granting it again later doesn't silently bring them back.
+  browser.permissions.onRemoved.addListener(() => {
+    browser.storage.local.set({ [RUN_SCRIPTS_KEY]: false });
   });
 
   function disconnect() {

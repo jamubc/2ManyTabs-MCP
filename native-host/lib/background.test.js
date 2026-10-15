@@ -241,7 +241,7 @@ describe('getTabText', () => {
       return false;
     };
     browser.tabs.get = async () => { touched = true; return { url: 'https://example.com' }; };
-    await assert.rejects(() => getTabText(1), /Page access is off/);
+    await assert.rejects(() => getTabText(1), /Reading pages is off/);
     assert.equal(touched, false);
     browser.permissions.contains = async () => true;
   });
@@ -277,6 +277,10 @@ describe('getTabText', () => {
 });
 
 describe('executeScript', () => {
+  before(() => {
+    browser.storage.local.get = async () => ({ runScripts: true });
+  });
+
   it('throws when tabId is not a number', async () => {
     await assert.rejects(() => executeScript('1', 'return 1;'), /numeric tab ID/);
   });
@@ -295,9 +299,22 @@ describe('executeScript', () => {
     browser.permissions.contains = async () => false;
     browser.tabs.get = async () => ({ url: 'https://example.com' });
     browser.scripting.executeScript = async () => { ran = true; return []; };
-    await assert.rejects(() => executeScript(1, '1'), /Page access is off/);
+    await assert.rejects(() => executeScript(1, '1'), /Reading pages is off/);
     assert.equal(ran, false);
     browser.permissions.contains = async () => true;
+  });
+
+  it('refuses while "Run scripts" is off, even with page access', async () => {
+    let ran = false;
+    browser.storage.local.get = async (key) => {
+      assert.equal(key, 'runScripts');
+      return {};
+    };
+    browser.tabs.get = async () => ({ url: 'https://example.com' });
+    browser.scripting.executeScript = async () => { ran = true; return []; };
+    await assert.rejects(() => executeScript(1, '1'), /Running scripts is off/);
+    assert.equal(ran, false);
+    browser.storage.local.get = async () => ({ runScripts: true });
   });
 
   it('throws for restricted chrome:// URLs', async () => {
