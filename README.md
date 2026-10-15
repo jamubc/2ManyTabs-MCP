@@ -101,6 +101,16 @@ The extension is not in a browser store yet. Download it from the [latest releas
 
 Want it signed and in the official stores, with no more temporary loads? [Open an issue](https://github.com/jamubc/2ManyTabs-MCP/issues) to ask.
 
+### 3. Pair them
+
+The extension only takes orders from a host that knows your pairing code, so other programs on your computer can't drive your browser through it. Print the code:
+
+```shell
+npx -y 2manytabs-mcp-host@3.1.0 pair
+```
+
+Open the extension popup, paste the code into **Pairing code** and choose **Save**. The popup shows **Connected** once your AI client is running. You only do this once per browser profile. The code lives in a file only your user account can read, next to the [saved tab records](#cleaning-up-lots-of-tabs) (`pairing-code` instead of `snapshots`); delete that file to make a new code, then pair again.
+
 ## Tools
 
 Tab ids look like `chrome:12` or `firefox:34`, and several browsers can be connected at once.
@@ -188,7 +198,7 @@ bash install.sh
 cd extension && npm install && npm run build && npm run build:firefox
 ```
 
-`install.sh` installs the server's dependencies. Claude Code picks up the server from `.mcp.json` when you open the repository. Load the extension from `extension/.output/chrome-mv3/` or `extension/.output/firefox-mv2/manifest.json`.
+`install.sh` installs the server's dependencies. Claude Code picks up the server from `.mcp.json` when you open the repository. Load the extension from `extension/.output/chrome-mv3/` or `extension/.output/firefox-mv2/manifest.json`, and pair it with the code from `node native-host/host.js pair`.
 
 </details>
 

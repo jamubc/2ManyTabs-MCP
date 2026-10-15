@@ -3,6 +3,9 @@
 // Usage: node fake-browser.mjs PORT RECORD.json LOG.jsonl
 import fs from 'node:fs';
 import { WebSocket } from 'ws';
+import { loadPairingCode, authenticate } from '../../lib/auth.js';
+
+const code = loadPairingCode();
 
 const [port, recordPath, logFile] = process.argv.slice(2);
 const rec = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
@@ -18,8 +21,7 @@ const log = (x) => fs.appendFileSync(logFile, JSON.stringify(x) + '\n');
 
 function connect() {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/?browser=firefox&instance=ff_eval`, { origin: 'moz-extension://reply-eval' });
-  ws.on('message', (raw) => {
-    const msg = JSON.parse(raw);
+  authenticate(ws, code, (msg) => {
     if (msg.type) return;
     log({ action: msg.action, n: msg.tab_ids?.length ?? msg.urls?.length });
     let result = {};
@@ -32,7 +34,7 @@ function connect() {
     } else if (msg.action === 'open_tabs') result = { opened: msg.urls.length };
     else if (msg.action === 'group_tabs') result = { groupId: 7 };
     ws.send(JSON.stringify({ id: msg.id, result }));
-  });
+  }).catch(() => {});
   ws.on('error', () => {});
   ws.on('close', () => setTimeout(connect, 300));
 }

@@ -1,37 +1,53 @@
 import { startBridge, callExtension, isExtensionConnected, bridgeStatus } from '../bridge.js';
 import { WebSocket } from 'ws';
+import { usePairingFile, connectPaired, closeCode } from './pairing.js';
 
 const PORT = Number(process.env.MANYTABS_BRIDGE_PORT) || 9876;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
 const assert = (cond, msg) => { console.error(cond ? '  ✓' : '  ✗', msg); if (!cond) failures++; };
 
+const code = usePairingFile();
 startBridge();
 await sleep(300);
 assert(bridgeStatus().role === 'owner', 'lone host became OWNER (bound the port)');
 
-const ext = new WebSocket(`ws://127.0.0.1:${PORT}/`, {
-  origin: 'chrome-extension://mock-extension-id-for-testing'
-});
-ext.on('message', (raw) => {
-  const msg = JSON.parse(raw);
+const origin = 'chrome-extension://mock-extension-id-for-testing';
+
+let rejected;
+try { await connectPaired(`ws://127.0.0.1:${PORT}/`, { origin }, 'wrong-code'); } catch (e) { rejected = e; }
+assert(/4001/.test(rejected?.message), 'extension with the wrong pairing code is closed with 4001');
+assert(!isExtensionConnected(), 'a rejected extension is never registered');
+
+const silent = new WebSocket(`ws://127.0.0.1:${PORT}/`, { origin });
+silent.on('open', () => silent.send(JSON.stringify({ id: 1, result: 'spoofed' })));
+assert(await closeCode(silent) === 4001, 'a message other than auth before pairing is rejected');
+
+const ext = await connectPaired(`ws://127.0.0.1:${PORT}/`, { origin }, code, (msg) => {
+  if (msg.type) return;
   ext.send(JSON.stringify({ id: msg.id, result: { pong: true, echoAction: msg.action } }));
 });
-await new Promise((r) => ext.on('open', r));
 await sleep(100);
-assert(isExtensionConnected(), 'isExtensionConnected() true once the extension joins');
+assert(isExtensionConnected(), 'isExtensionConnected() true once a paired extension joins');
 
 const local = await callExtension('ping');
 assert(local?.pong === true, 'OWNER local call resolves via the extension');
 assert(local?.echoAction === 'ping', 'OWNER forwarded the correct action to the extension');
 
-const peer = new WebSocket(`ws://127.0.0.1:${PORT}/peer`);
-await new Promise((r) => peer.on('open', r));
+const intruder = new WebSocket(`ws://127.0.0.1:${PORT}/peer`);
+const intruderReplies = [];
+intruder.on('message', (raw) => intruderReplies.push(JSON.parse(raw)));
+intruder.on('open', () => intruder.send(JSON.stringify({ type: 'call', peerReqId: 1, action: 'query_tabs', params: {} })));
+assert(await closeCode(intruder) === 4001, 'an unpaired follower is closed with 4001');
+assert(intruderReplies.every((m) => m.type === 'challenge'), 'an unpaired follower gets nothing but the challenge');
+
+let onReply = () => {};
+const peer = await connectPaired(`ws://127.0.0.1:${PORT}/peer`, {}, code, (msg) => onReply(msg));
 const reply = await new Promise((resolve) => {
-  peer.on('message', (raw) => resolve(JSON.parse(raw)));
+  onReply = resolve;
   peer.send(JSON.stringify({ type: 'call', peerReqId: 42, action: 'query_tabs', params: {} }));
 });
-assert(reply.type === 'reply', 'OWNER answers a follower with type=reply');
+assert(reply.type === 'reply', 'OWNER answers a paired follower with type=reply');
 assert(reply.peerReqId === 42, 'OWNER preserves peerReqId for correlation');
 assert(reply.result?.echoAction === 'query_tabs', 'OWNER routed the follower call to the extension and back');
 

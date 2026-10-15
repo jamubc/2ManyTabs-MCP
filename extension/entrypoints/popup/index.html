@@ -245,11 +245,53 @@
     .setting-name {
       color: var(--text);
       font-weight: 500;
+      white-space: nowrap;
     }
 
     .setting-hint {
       font-size: 11px;
       color: var(--faint);
+    }
+
+    .pair-form {
+      display: flex;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .pair-form input {
+      width: 80px;
+      min-width: 0;
+      padding: 3px 6px;
+      font: inherit;
+      font-size: 11px;
+      color: var(--text);
+      background: var(--bay);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+    }
+
+    .pair-form button {
+      padding: 3px 8px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--amber);
+      border: 0;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .pair-form input:focus-visible,
+    .pair-form button:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 1px;
+    }
+
+    .setting-hint code {
+      color: var(--muted);
+      word-break: break-all;
     }
 
     .setting .toggle-container {
@@ -320,6 +362,16 @@
   </div>
 
   <div class="settings">
+    <div>
+      <div class="setting">
+        <div class="setting-name">Pairing code</div>
+        <form class="pair-form" id="pairForm">
+          <input id="pairInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste code" aria-label="Pairing code">
+          <button type="submit">Save</button>
+        </form>
+      </div>
+      <div class="setting-hint" id="pairHint" aria-live="polite"></div>
+    </div>
     <div class="setting">
       <div>
         <div class="setting-name">Page access</div>

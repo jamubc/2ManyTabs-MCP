@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Security
+- **The extension and hosts are paired.** Run `2manytabs-mcp-host pair` and paste the code into the popup once. Every bridge connection proves the code in both directions before anything else happens, so other local programs can no longer drive the browser through `/peer` or a fake extension, nor pose as the host while port 9876 is free. **Breaking:** an unpaired extension does not connect; host and extension must both be this version or newer.
 - **Page access is opt-in.** `scripting` and `*://*/*` are now optional permissions, granted from a "Page access" switch in the popup. Until then `get_tab_text` and `execute_script` are refused by the extension.
 - The extension refuses `execute_script` outside Firefox itself, instead of relying on the host to block it.
 

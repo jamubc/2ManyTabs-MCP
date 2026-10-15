@@ -5,6 +5,12 @@ import { startBridge } from './bridge.js';
 import { z } from 'zod';
 import { toolRegistry } from './tools/index.js';
 import { SERVER_INSTRUCTIONS, cleanupGuide } from './lib/guide.js';
+import { loadPairingCode } from './lib/auth.js';
+
+if (process.argv[2] === 'pair') {
+  console.log(loadPairingCode());
+  process.exit(0);
+}
 
 const server = new McpServer(
   { name: '2manytabs-mcp', version: '3.1.1' },

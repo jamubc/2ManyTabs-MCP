@@ -4,11 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WebSocket } from 'ws';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { startBridge } from '../bridge.js';
 import { toolRegistry } from '../tools/index.js';
+import { usePairingFile, connectPaired } from './pairing.js';
 
 const PORT = Number(process.env.MANYTABS_BRIDGE_PORT) || 9876;
 process.env.MANYTABS_SNAPSHOT_DIR = fs.mkdtempSync(path.join(os.tmpdir(), '2manytabs-flow-'));
@@ -34,11 +34,10 @@ let tabs = [
 ];
 const opened = [];
 
+const code = usePairingFile();
 startBridge();
 await sleep(300);
-const ext = new WebSocket(`ws://127.0.0.1:${PORT}/?browser=firefox&instance=ff_flow`, { origin: 'moz-extension://flow' });
-ext.on('message', (raw) => {
-  const msg = JSON.parse(raw);
+const ext = await connectPaired(`ws://127.0.0.1:${PORT}/?browser=firefox&instance=ff_flow`, { origin: 'moz-extension://flow' }, code, (msg) => {
   if (msg.type) return;
   let result;
   if (msg.action === 'query_tabs') result = tabs.map((x) => ({ ...x }));
@@ -54,7 +53,6 @@ ext.on('message', (raw) => {
   } else result = {};
   ext.send(JSON.stringify({ id: msg.id, result }));
 });
-await new Promise((r) => ext.on('open', r));
 await sleep(100);
 
 console.error('cluster_tabs');

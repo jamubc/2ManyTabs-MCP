@@ -9,11 +9,15 @@ import { matchesQuery } from './tabs.js';
 const NAME_RE = /^tabs-\d{8}-\d{6}(-\d+)?\.json$/;
 const REOPENABLE = /^(https?|file):/i;
 
+export function appDataDir(env = process.env, platform = process.platform, home = os.homedir()) {
+  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', '2manytabs');
+  if (platform === 'win32') return path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), '2manytabs');
+  return path.join(env.XDG_STATE_HOME || path.join(home, '.local', 'state'), '2manytabs');
+}
+
 export function snapshotDir(env = process.env, platform = process.platform, home = os.homedir()) {
   if (env.MANYTABS_SNAPSHOT_DIR) return env.MANYTABS_SNAPSHOT_DIR;
-  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', '2manytabs', 'snapshots');
-  if (platform === 'win32') return path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), '2manytabs', 'snapshots');
-  return path.join(env.XDG_STATE_HOME || path.join(home, '.local', 'state'), '2manytabs', 'snapshots');
+  return path.join(appDataDir(env, platform, home), 'snapshots');
 }
 
 export function buildRecord(tabs, groups = [], now = new Date()) {

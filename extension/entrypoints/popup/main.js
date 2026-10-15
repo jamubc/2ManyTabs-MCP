@@ -142,29 +142,50 @@ async function renderTabs() {
   document.getElementById('tabWord').textContent = tabs.length === 1 ? 'Tab' : 'Tabs';
 }
 
-function renderStatus(enabled, connected) {
+function renderStatus(enabled, connected, pairing) {
   const pill = document.getElementById('statusPill');
   const text = document.getElementById('statusText');
   const toggle = document.getElementById('powerToggle');
   if (toggle.checked !== enabled) toggle.checked = enabled;
   pill.className = 'pill ' + (enabled && connected ? 'connected' : 'disconnected');
-  text.textContent = !enabled ? 'Off' : connected ? 'Connected' : 'Disconnected';
+  text.textContent = !enabled ? 'Off'
+    : connected ? 'Connected'
+    : pairing === 'unpaired' ? 'Not paired'
+    : pairing === 'rejected' ? 'Wrong code'
+    : pairing === 'untrusted-host' ? 'Untrusted host'
+    : 'Disconnected';
+}
+
+function renderPairing(pairing) {
+  const hint = document.getElementById('pairHint');
+  const command = document.createElement('code');
+  command.textContent = `npx -y 2manytabs-mcp-host@${browser.runtime.getManifest().version} pair`;
+  if (pairing === 'paired') {
+    hint.textContent = 'Paired with the MCP host';
+  } else if (pairing === 'rejected') {
+    hint.replaceChildren('The host rejected this code. Get the current one with ', command);
+  } else if (pairing === 'untrusted-host') {
+    hint.textContent = 'The MCP host did not prove your pairing code, so the extension ignored it. Update the host if it is older than this extension';
+  } else {
+    hint.replaceChildren('Run ', command, ' and paste the code it prints');
+  }
 }
 
 async function load() {
-  const s = await browser.storage.local.get(['connected', 'enabled', 'peers', 'activity']);
+  const s = await browser.storage.local.get(['connected', 'enabled', 'peers', 'activity', 'pairing']);
   const enabled = s.enabled !== false;
   state.live = enabled && s.connected === true;
   state.peers = s.peers ?? null;
   state.activity = s.activity ?? null;
-  renderStatus(enabled, s.connected === true);
+  renderStatus(enabled, s.connected === true, s.pairing);
+  renderPairing(s.pairing);
   renderMap();
   renderLastCall();
 }
 
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
-  if (changes.connected || changes.enabled || changes.peers) {
+  if (changes.connected || changes.enabled || changes.peers || changes.pairing) {
     load();
     return;
   }
@@ -181,6 +202,15 @@ for (const ev of ['onCreated', 'onRemoved', 'onAttached', 'onDetached']) {
 
 document.getElementById('powerToggle').addEventListener('change', (e) => {
   browser.storage.local.set({ enabled: e.target.checked });
+});
+
+document.getElementById('pairForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = document.getElementById('pairInput');
+  const code = input.value.trim();
+  if (!code) return;
+  input.value = '';
+  browser.storage.local.set({ pairingCode: code, pairing: null });
 });
 
 const pageAccessToggle = document.getElementById('pageAccessToggle');

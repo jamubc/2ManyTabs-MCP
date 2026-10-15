@@ -3,11 +3,14 @@ import {
   queryGroups, updateGroup, activateTab, updateTab, getTabText,
   executeScript,
 } from '../lib/tab-ops.js';
+import { newNonce, proof } from '../lib/pairing.js';
 
 const WS_URL = 'ws://127.0.0.1:9876';
 const ALARM_NAME = '2manytabs-mcp-reconnect';
 const BROWSER_TYPE = (typeof import.meta !== 'undefined' && import.meta.env?.BROWSER) ? import.meta.env.BROWSER : 'chrome';
 const INSTANCE_ID = `${BROWSER_TYPE}_${Math.random().toString(36).slice(2, 8)}`;
+const BAD_PAIRING = 4001; // the host rejected our proof
+const BAD_HOST = 4002; // the host failed to prove itself
 
 export default defineBackground(() => {
   let ws = null;
@@ -17,36 +20,59 @@ export default defineBackground(() => {
   }
 
   async function connect() {
-    const { enabled = true } = await browser.storage.local.get('enabled');
+    const { enabled = true, pairingCode } = await browser.storage.local.get(['enabled', 'pairingCode']);
     if (!enabled) return;
+    if (!pairingCode) {
+      browser.storage.local.set({ pairing: 'unpaired' });
+      return;
+    }
+
+    // Nothing from the host is obeyed until it proves it knows the pairing code. The expected
+    // proof is ready before connecting, so the check on 'welcome' is synchronous and no
+    // message that follows it can be handled while still unauthenticated.
+    const myNonce = newNonce();
+    const hostProof = await proof(pairingCode, 'host', myNonce);
+    let authed = false;
 
     if (isAlive()) return;
 
+    let socket;
     try {
       const wsUrl = `${WS_URL}?browser=${encodeURIComponent(BROWSER_TYPE)}&instance=${encodeURIComponent(INSTANCE_ID)}`;
-      ws = new WebSocket(wsUrl);
+      socket = ws = new WebSocket(wsUrl);
     } catch (e) {
       ws = null;
       setStatus(false);
       return;
     }
 
-    ws.onopen = () => {
-      setStatus(true);
-    };
-
-    ws.onclose = () => {
-      ws = null;
+    socket.onclose = (event) => {
+      if (event.code === BAD_PAIRING) browser.storage.local.set({ pairing: 'rejected' });
+      if (event.code === BAD_HOST) browser.storage.local.set({ pairing: 'untrusted-host' });
+      if (ws === socket) ws = null;
       setStatus(false);
       setTimeout(() => { if (!isAlive()) connect(); }, 2000);
     };
 
-    ws.onerror = () => {
+    socket.onerror = () => {
     };
 
-    ws.onmessage = async (event) => {
+    socket.onmessage = async (event) => {
       let msg;
       try { msg = JSON.parse(event.data); } catch { return; }
+
+      if (!authed) {
+        if (msg.type === 'challenge' && typeof msg.nonce === 'string') {
+          socket.send(JSON.stringify({ type: 'auth', nonce: myNonce, proof: await proof(pairingCode, 'client', msg.nonce) }));
+        } else if (msg.type === 'welcome' && msg.proof === hostProof) {
+          authed = true;
+          browser.storage.local.set({ pairing: 'paired' });
+          setStatus(true);
+        } else {
+          socket.close(BAD_HOST, 'Host did not prove the pairing code');
+        }
+        return;
+      }
 
       if (msg.type === 'status') {
         browser.storage.local.set({ peers: { self: msg.self, agents: msg.agents, browsers: msg.browsers } });
@@ -64,8 +90,8 @@ export default defineBackground(() => {
         error = err.message;
       }
 
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ id: msg.id, result, error }));
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ id: msg.id, result, error }));
       }
     };
   }
@@ -92,17 +118,25 @@ export default defineBackground(() => {
     connect();
   });
 
+  function disconnect() {
+    if (ws) {
+      ws.onclose = null;
+      ws.close();
+      ws = null;
+    }
+    setStatus(false);
+  }
+
   browser.storage.onChanged.addListener((changes, namespace) => {
-    if (namespace === 'local' && changes.enabled !== undefined) {
+    if (namespace !== 'local') return;
+    if (changes.pairingCode) {
+      disconnect();
+      connect();
+    } else if (changes.enabled !== undefined) {
       if (changes.enabled.newValue) {
         connect();
       } else {
-        if (ws) {
-          ws.onclose = null;
-          ws.close();
-          ws = null;
-        }
-        setStatus(false);
+        disconnect();
       }
     }
   });
