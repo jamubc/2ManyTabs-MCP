@@ -1,13 +1,11 @@
 import http                         from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { loadPairingCode, newNonce, proof, proofMatches, authenticate } from './lib/auth.js';
+import { loadPairingCode, challenge, authenticate } from './lib/auth.js';
 
 const WS_PORT         = Number(process.env.MANYTABS_BRIDGE_PORT) || 9876;
 const PEER_PATH       = '/peer';
 const CALL_TIMEOUT_MS = 10_000;
 const ROUTE_GRACE_MS  = 3_500;
-const AUTH_TIMEOUT_MS = 5_000;
-const BAD_PAIRING     = 4001;
 
 const ALLOWED_EXTENSION_ORIGIN_PREFIXES = ['chrome-extension://', 'moz-extension://'];
 
@@ -54,26 +52,6 @@ export function startBridge() {
   attemptBind();
 }
 
-// Every connection must prove it knows the pairing code before it can call or be called,
-// and the host proves it back so the extension never obeys an impostor on the port.
-function challenge(socket, onAuthed) {
-  const nonce = newNonce();
-  const timer = setTimeout(() => socket.close(BAD_PAIRING, 'Pairing timed out'), AUTH_TIMEOUT_MS);
-  socket.on('close', () => clearTimeout(timer));
-  socket.once('message', (raw) => {
-    clearTimeout(timer);
-    let msg = {};
-    try { msg = JSON.parse(raw); } catch { /* rejected below */ }
-    if (msg.type !== 'auth' || typeof msg.nonce !== 'string' || !proofMatches(pairingCode, 'client', nonce, msg.proof)) {
-      socket.close(BAD_PAIRING, 'Wrong pairing code');
-      return;
-    }
-    socket.send(JSON.stringify({ type: 'welcome', proof: proof(pairingCode, 'host', msg.nonce) }));
-    onAuthed();
-  });
-  socket.send(JSON.stringify({ type: 'challenge', nonce }));
-}
-
 function attemptBind() {
   if (bindInProgress || role === 'owner') return;
   bindInProgress = true;
@@ -115,14 +93,14 @@ function attemptBind() {
         socket.close(4003, 'Forbidden origin');
         return;
       }
-      challenge(socket, () => handlePeerConnection(socket));
+      challenge(socket, pairingCode, () => handlePeerConnection(socket));
     } else {
       if (!ALLOWED_EXTENSION_ORIGIN_PREFIXES.some(prefix => origin.startsWith(prefix))) {
         log(`Rejected extension connection from unauthorized origin: ${origin}`);
         socket.close(4003, 'Unauthorized origin');
         return;
       }
-      challenge(socket, () => handleExtensionConnection(socket, req));
+      challenge(socket, pairingCode, () => handleExtensionConnection(socket, req));
     }
   });
 

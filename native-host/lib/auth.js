@@ -1,11 +1,16 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { appDataDir } from './snapshots.js';
+import { appDataDir } from './paths.js';
 
 // A shared secret proves both ends of a bridge connection: hosts read it from an owner-only
 // file, the extension gets it once when the user pastes the pairing code into its popup.
 // Neither side sends the secret itself, only HMACs over the other side's random nonce.
+// The extension's side is extension/lib/pairing.js; keep the two in step.
+
+export const BAD_PAIRING = 4001; // the client's proof was wrong or missing
+export const BAD_HOST = 4002; // the host's proof was wrong
+const AUTH_TIMEOUT_MS = 5_000;
 
 export function pairingCodeFile(env = process.env) {
   return env.MANYTABS_PAIRING_FILE || path.join(appDataDir(env), 'pairing-code');
@@ -40,6 +45,26 @@ export function proofMatches(code, role, nonce, given) {
   return got.length === want.length && crypto.timingSafeEqual(got, want);
 }
 
+// Host side of the handshake. Calls onAuthed once the client has proved the code and the host
+// has proved it back; anything else closes the socket.
+export function challenge(socket, code, onAuthed) {
+  const nonce = newNonce();
+  const timer = setTimeout(() => socket.close(BAD_PAIRING, 'Pairing timed out'), AUTH_TIMEOUT_MS);
+  socket.on('close', () => clearTimeout(timer));
+  socket.once('message', (raw) => {
+    clearTimeout(timer);
+    let msg = {};
+    try { msg = JSON.parse(raw); } catch { /* rejected below */ }
+    if (msg.type !== 'auth' || typeof msg.nonce !== 'string' || !proofMatches(code, 'client', nonce, msg.proof)) {
+      socket.close(BAD_PAIRING, 'Wrong pairing code');
+      return;
+    }
+    socket.send(JSON.stringify({ type: 'welcome', proof: proof(code, 'host', msg.nonce) }));
+    onAuthed();
+  });
+  socket.send(JSON.stringify({ type: 'challenge', nonce }));
+}
+
 // Client side of the handshake, for followers and tests. Resolves once the host has proved
 // itself; rejects if it can't. Messages after that are passed to onMessage.
 export function authenticate(socket, code, onMessage = () => {}) {
@@ -54,7 +79,7 @@ export function authenticate(socket, code, onMessage = () => {}) {
         socket.send(JSON.stringify({ type: 'auth', nonce: myNonce, proof: proof(code, 'client', msg.nonce) }));
       } else if (msg.type === 'welcome') {
         if (!proofMatches(code, 'host', myNonce, msg.proof)) {
-          socket.close(4002, 'Host failed to prove the pairing code');
+          socket.close(BAD_HOST, 'Host failed to prove the pairing code');
           return reject(new Error('host failed to prove the pairing code'));
         }
         authed = true;

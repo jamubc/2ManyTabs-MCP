@@ -1,4 +1,4 @@
-export const PAGE_ACCESS = { permissions: ['scripting'], origins: ['*://*/*'] };
+import { PAGE_ACCESS } from './permissions.js';
 
 async function requirePageAccess() {
   if (!(await browser.permissions.contains(PAGE_ACCESS))) {

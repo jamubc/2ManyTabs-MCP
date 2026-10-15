@@ -1,4 +1,4 @@
-import { PAGE_ACCESS } from '../../lib/tab-ops.js';
+import { PAGE_ACCESS } from '../../lib/permissions.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -142,33 +142,35 @@ async function renderTabs() {
   document.getElementById('tabWord').textContent = tabs.length === 1 ? 'Tab' : 'Tabs';
 }
 
+function pairCommand() {
+  const command = document.createElement('code');
+  command.textContent = `npx -y 2manytabs-mcp-host@${browser.runtime.getManifest().version} pair`;
+  return command;
+}
+
+// Pairing states the background script records, with the status and hint the popup shows when not connected.
+const PAIRING = {
+  unpaired: { status: 'Not paired', hint: () => ['Run ', pairCommand(), ' and paste the code it prints'] },
+  checking: { status: 'Disconnected', hint: () => ['Waiting for the MCP host to check the code'] },
+  paired: { status: 'Disconnected', hint: () => ['Paired with the MCP host'] },
+  rejected: { status: 'Wrong code', hint: () => ['The host rejected this code. Get the current one with ', pairCommand()] },
+  'untrusted-host': {
+    status: 'Untrusted host',
+    hint: () => ['The MCP host did not prove your pairing code, so the extension ignored it. Update the host if it is older than this extension'],
+  },
+};
+
 function renderStatus(enabled, connected, pairing) {
   const pill = document.getElementById('statusPill');
   const text = document.getElementById('statusText');
   const toggle = document.getElementById('powerToggle');
   if (toggle.checked !== enabled) toggle.checked = enabled;
   pill.className = 'pill ' + (enabled && connected ? 'connected' : 'disconnected');
-  text.textContent = !enabled ? 'Off'
-    : connected ? 'Connected'
-    : pairing === 'unpaired' ? 'Not paired'
-    : pairing === 'rejected' ? 'Wrong code'
-    : pairing === 'untrusted-host' ? 'Untrusted host'
-    : 'Disconnected';
+  text.textContent = !enabled ? 'Off' : connected ? 'Connected' : pairing.status;
 }
 
 function renderPairing(pairing) {
-  const hint = document.getElementById('pairHint');
-  const command = document.createElement('code');
-  command.textContent = `npx -y 2manytabs-mcp-host@${browser.runtime.getManifest().version} pair`;
-  if (pairing === 'paired') {
-    hint.textContent = 'Paired with the MCP host';
-  } else if (pairing === 'rejected') {
-    hint.replaceChildren('The host rejected this code. Get the current one with ', command);
-  } else if (pairing === 'untrusted-host') {
-    hint.textContent = 'The MCP host did not prove your pairing code, so the extension ignored it. Update the host if it is older than this extension';
-  } else {
-    hint.replaceChildren('Run ', command, ' and paste the code it prints');
-  }
+  document.getElementById('pairHint').replaceChildren(...pairing.hint());
 }
 
 async function load() {
@@ -177,8 +179,9 @@ async function load() {
   state.live = enabled && s.connected === true;
   state.peers = s.peers ?? null;
   state.activity = s.activity ?? null;
-  renderStatus(enabled, s.connected === true, s.pairing);
-  renderPairing(s.pairing);
+  const pairing = PAIRING[s.pairing] ?? PAIRING.unpaired;
+  renderStatus(enabled, s.connected === true, pairing);
+  renderPairing(pairing);
   renderMap();
   renderLastCall();
 }
@@ -210,7 +213,7 @@ document.getElementById('pairForm').addEventListener('submit', (e) => {
   const code = input.value.trim();
   if (!code) return;
   input.value = '';
-  browser.storage.local.set({ pairingCode: code, pairing: null });
+  browser.storage.local.set({ pairingCode: code, pairing: 'checking' });
 });
 
 const pageAccessToggle = document.getElementById('pageAccessToggle');

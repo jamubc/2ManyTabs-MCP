@@ -3,14 +3,13 @@ import {
   queryGroups, updateGroup, activateTab, updateTab, getTabText,
   executeScript,
 } from '../lib/tab-ops.js';
-import { newNonce, proof } from '../lib/pairing.js';
+import { startHandshake, BAD_PAIRING, BAD_HOST } from '../lib/pairing.js';
 
 const WS_URL = 'ws://127.0.0.1:9876';
 const ALARM_NAME = '2manytabs-mcp-reconnect';
 const BROWSER_TYPE = (typeof import.meta !== 'undefined' && import.meta.env?.BROWSER) ? import.meta.env.BROWSER : 'chrome';
 const INSTANCE_ID = `${BROWSER_TYPE}_${Math.random().toString(36).slice(2, 8)}`;
-const BAD_PAIRING = 4001; // the host rejected our proof
-const BAD_HOST = 4002; // the host failed to prove itself
+const PAIRING_ON_CLOSE = { [BAD_PAIRING]: 'rejected', [BAD_HOST]: 'untrusted-host' };
 
 export default defineBackground(() => {
   let ws = null;
@@ -27,12 +26,8 @@ export default defineBackground(() => {
       return;
     }
 
-    // Nothing from the host is obeyed until it proves it knows the pairing code. The expected
-    // proof is ready before connecting, so the check on 'welcome' is synchronous and no
-    // message that follows it can be handled while still unauthenticated.
-    const myNonce = newNonce();
-    const hostProof = await proof(pairingCode, 'host', myNonce);
-    let authed = false;
+    // Nothing from the host is obeyed until it proves it knows the pairing code.
+    const handshake = await startHandshake(pairingCode);
 
     if (isAlive()) return;
 
@@ -47,8 +42,7 @@ export default defineBackground(() => {
     }
 
     socket.onclose = (event) => {
-      if (event.code === BAD_PAIRING) browser.storage.local.set({ pairing: 'rejected' });
-      if (event.code === BAD_HOST) browser.storage.local.set({ pairing: 'untrusted-host' });
+      if (PAIRING_ON_CLOSE[event.code]) browser.storage.local.set({ pairing: PAIRING_ON_CLOSE[event.code] });
       if (ws === socket) ws = null;
       setStatus(false);
       setTimeout(() => { if (!isAlive()) connect(); }, 2000);
@@ -57,43 +51,46 @@ export default defineBackground(() => {
     socket.onerror = () => {
     };
 
-    socket.onmessage = async (event) => {
+    socket.onmessage = (event) => {
       let msg;
       try { msg = JSON.parse(event.data); } catch { return; }
-
-      if (!authed) {
-        if (msg.type === 'challenge' && typeof msg.nonce === 'string') {
-          socket.send(JSON.stringify({ type: 'auth', nonce: myNonce, proof: await proof(pairingCode, 'client', msg.nonce) }));
-        } else if (msg.type === 'welcome' && msg.proof === hostProof) {
-          authed = true;
-          browser.storage.local.set({ pairing: 'paired' });
-          setStatus(true);
-        } else {
-          socket.close(BAD_HOST, 'Host did not prove the pairing code');
-        }
-        return;
-      }
-
-      if (msg.type === 'status') {
-        browser.storage.local.set({ peers: { self: msg.self, agents: msg.agents, browsers: msg.browsers } });
-        return;
-      }
-      if (msg.type === 'activity') {
-        browser.storage.local.set({ activity: { target: msg.target, action: msg.action, agent: msg.agent, at: msg.at } });
-        return;
-      }
-
-      let result, error;
-      try {
-        result = await dispatch(msg);
-      } catch (err) {
-        error = err.message;
-      }
-
-      if (socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ id: msg.id, result, error }));
-      }
+      if (handshake.authed) handleHostMessage(socket, msg);
+      else pair(socket, handshake, msg);
     };
+  }
+
+  async function pair(socket, handshake, msg) {
+    const step = await handshake.receive(msg);
+    if (step.send) {
+      socket.send(JSON.stringify(step.send));
+    } else if (step.reject) {
+      socket.close(step.reject, 'Host did not prove the pairing code');
+    } else {
+      browser.storage.local.set({ pairing: 'paired' });
+      setStatus(true);
+    }
+  }
+
+  async function handleHostMessage(socket, msg) {
+    if (msg.type === 'status') {
+      browser.storage.local.set({ peers: { self: msg.self, agents: msg.agents, browsers: msg.browsers } });
+      return;
+    }
+    if (msg.type === 'activity') {
+      browser.storage.local.set({ activity: { target: msg.target, action: msg.action, agent: msg.agent, at: msg.at } });
+      return;
+    }
+
+    let result, error;
+    try {
+      result = await dispatch(msg);
+    } catch (err) {
+      error = err.message;
+    }
+
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ id: msg.id, result, error }));
+    }
   }
 
   function setStatus(connected) {
