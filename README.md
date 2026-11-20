@@ -17,7 +17,7 @@ Once it's installed, tell your AI **"I have too many tabs open, help me clean up
 One command, with Node.js 18 or newer installed. In Claude Code:
 
 ```shell
-claude mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host@3.1.0
+claude mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host@3.1.1
 ```
 
 Using another client? Open yours:
@@ -26,7 +26,7 @@ Using another client? Open yours:
 <summary><picture><img alt="Antigravity CLI" src="https://img.shields.io/badge/Antigravity%20CLI-4285F4?logo=google&logoColor=white" height="22"></picture></summary>
 
 ```shell
-agy mcp add 2manytabs-mcp npx -y 2manytabs-mcp-host@3.1.0
+agy mcp add 2manytabs-mcp npx -y 2manytabs-mcp-host@3.1.1
 ```
 </details>
 
@@ -34,7 +34,7 @@ agy mcp add 2manytabs-mcp npx -y 2manytabs-mcp-host@3.1.0
 <summary><picture><img alt="Codex" src="https://img.shields.io/badge/Codex-10A37F" height="22"></picture></summary>
 
 ```shell
-codex mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host@3.1.0
+codex mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host@3.1.1
 ```
 </details>
 
@@ -42,7 +42,7 @@ codex mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host@3.1.0
 <summary><picture><img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-007ACC" height="22"></picture> <picture><img alt="GitHub Copilot" src="https://img.shields.io/badge/GitHub%20Copilot-000000?logo=githubcopilot&logoColor=white" height="22"></picture></summary>
 
 ```shell
-code --add-mcp '{"name":"2manytabs-mcp","command":"npx","args":["-y","2manytabs-mcp-host@3.1.0"]}'
+code --add-mcp '{"name":"2manytabs-mcp","command":"npx","args":["-y","2manytabs-mcp-host@3.1.1"]}'
 ```
 
 This adds it to your user profile.
@@ -52,14 +52,14 @@ This adds it to your user profile.
 <summary><picture><img alt="Hermes Agent" src="https://img.shields.io/badge/Hermes%20Agent-6B4FBB" height="22"></picture></summary>
 
 ```shell
-hermes mcp add 2manytabs-mcp --command npx --args -y 2manytabs-mcp-host@3.1.0
+hermes mcp add 2manytabs-mcp --command npx --args -y 2manytabs-mcp-host@3.1.1
 ```
 </details>
 
 <details>
 <summary><picture><img alt="OpenClaw" src="https://img.shields.io/badge/OpenClaw-E5484D" height="22"></picture></summary>
 
-Open **Settings → MCP**, choose **Add server**, pick **Stdio**, and enter the command `npx` with the arguments `-y 2manytabs-mcp-host@3.1.0`.
+Open **Settings → MCP**, choose **Add server**, pick **Stdio**, and enter the command `npx` with the arguments `-y 2manytabs-mcp-host@3.1.1`.
 </details>
 
 <details>
@@ -72,7 +72,7 @@ Add this to the client's MCP config file, then restart the client:
   "mcpServers": {
     "2manytabs-mcp": {
       "command": "npx",
-      "args": ["-y", "2manytabs-mcp-host@3.1.0"]
+      "args": ["-y", "2manytabs-mcp-host@3.1.1"]
     }
   }
 }
@@ -88,7 +88,7 @@ Add this to the client's MCP config file, then restart the client:
 | Gemini CLI (enterprise) | `~/.gemini/settings.json`, or `.gemini/settings.json` in a project |
 </details>
 
-Any other client that runs MCP servers over stdio works with the command `npx -y 2manytabs-mcp-host@3.1.0`.
+Any other client that runs MCP servers over stdio works with the command `npx -y 2manytabs-mcp-host@3.1.1`.
 
 The commands pin a version so your client never silently runs a newer host than you chose. To upgrade, change the version and get the extension from the same release.
 
@@ -106,7 +106,7 @@ Want it signed and in the official stores, with no more temporary loads? [Open a
 The extension only takes orders from a host that knows your pairing code, so other programs on your computer can't drive your browser through it. Print the code:
 
 ```shell
-npx -y 2manytabs-mcp-host@3.1.0 pair
+npx -y 2manytabs-mcp-host@3.1.1 pair
 ```
 
 Open the extension popup, paste the code into **Pairing code** and choose **Save**. The popup shows **Connected** once your AI client is running. You only do this once per browser profile. The code lives in a file only your user account can read, next to the [saved tab records](#cleaning-up-lots-of-tabs) (`pairing-code` instead of `snapshots`); delete that file to make a new code, then pair again.
