@@ -13,6 +13,10 @@ const EXT_NOT_CONNECTED_MSG =
   'Browser extension is not connected. Load the 2ManyTabs MCP extension in Chrome or Firefox ' +
   'and confirm its popup shows "Connected".';
 
+const OWNER_UNPAIRED_MSG =
+  `Another 2ManyTabs MCP host owns port ${WS_PORT} and the two could not pair: it is most likely an older version, ` +
+  'or uses a different pairing code. Update 2manytabs-mcp-host in every MCP client to the same version and restart them.';
+
 const CHROME_NO_SCRIPTING_MSG =
   'Sorry, scripting is not available in Chrome: its extension rules block running script text. ' +
   'Open the page in Firefox and use its firefox: tab id instead.';
@@ -38,6 +42,7 @@ let pairingCode     = null;
 
 let peerSocket      = null;
 let peerReady       = false;
+let ownerUnpaired   = false;
 let proxyId         = 0;
 const proxyPending  = new Map();
 
@@ -417,9 +422,13 @@ function connectPeer() {
 
   authenticate(socket, pairingCode, onOwnerMessage).then(() => {
     peerReady = true;
+    ownerUnpaired = false;
     log('Bridge FOLLOWER connected to owner');
     flushReady();
-  }, (err) => log(`Owner rejected: ${err.message}`));
+  }, (err) => {
+    ownerUnpaired = true;
+    log(`Owner rejected: ${err.message}`);
+  });
 
   function onOwnerMessage(msg) {
     if (msg.type !== 'reply') return;
@@ -502,7 +511,7 @@ function waitForRoute() {
     const timer = setTimeout(() => {
       const i = readyWaiters.indexOf(onReady);
       if (i >= 0) readyWaiters.splice(i, 1);
-      reject(new Error(EXT_NOT_CONNECTED_MSG));
+      reject(new Error(role === 'follower' && ownerUnpaired ? OWNER_UNPAIRED_MSG : EXT_NOT_CONNECTED_MSG));
     }, ROUTE_GRACE_MS);
     readyWaiters.push(onReady);
   });

@@ -71,6 +71,7 @@ export function authenticate(socket, code, onMessage = () => {}) {
   return new Promise((resolve, reject) => {
     const myNonce = newNonce();
     let authed = false;
+    const timer = setTimeout(() => socket.close(BAD_HOST, 'Host did not prove the pairing code'), AUTH_TIMEOUT_MS);
     socket.on('message', (raw) => {
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
@@ -83,10 +84,12 @@ export function authenticate(socket, code, onMessage = () => {}) {
           return reject(new Error('host failed to prove the pairing code'));
         }
         authed = true;
+        clearTimeout(timer);
         resolve();
       }
     });
     socket.on('close', (codeNum, reason) => {
+      clearTimeout(timer);
       if (!authed) reject(new Error(`closed before auth: ${codeNum} ${reason}`));
     });
   });
