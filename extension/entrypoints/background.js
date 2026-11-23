@@ -24,6 +24,7 @@ export default defineBackground(() => {
     if (!enabled) return;
     if (!pairingCode) {
       browser.storage.local.set({ pairing: 'unpaired' });
+      setStatus(false);
       return;
     }
 
