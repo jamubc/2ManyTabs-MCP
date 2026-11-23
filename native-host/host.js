@@ -13,7 +13,7 @@ if (process.argv[2] === 'pair') {
 }
 
 const server = new McpServer(
-  { name: '2manytabs-mcp', version: '3.1.1' },
+  { name: '2manytabs-mcp', version: '4.0.0' },
   { instructions: SERVER_INSTRUCTIONS },
 );
 
