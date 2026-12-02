@@ -90,16 +90,16 @@ Add this to the client's MCP config file, then restart the client:
 
 Any other client that runs MCP servers over stdio works with the command `npx -y 2manytabs-mcp-host@4.0.0`.
 
-The commands pin a version so your client never silently runs a newer host than you chose. To upgrade, change the version in every MCP client you use and get the extension from the same release. A host older than 4.0.0 can't pair, so its tools fail while a newer host is running.
+The commands pin a version so your client never silently runs a newer host than you chose. To upgrade, change the version in every MCP client you use. If the extension and the host are too far apart to work together, the extension popup and your agent say which one to update. A host older than 4.0.0 can't pair, so its tools fail while a newer host is running.
 
 ### 2. Add the browser extension
 
-The extension is not in a browser store yet. Download it from the [latest release](https://github.com/jamubc/2ManyTabs-MCP/releases/latest): the file ending in `-chrome.zip` for Chrome, Brave, Edge and Opera, or `-firefox.zip` for Firefox and LibreWolf.
+Listings in the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons are on the way. Until then, download it from the [latest release](https://github.com/jamubc/2ManyTabs-MCP/releases/latest): the file ending in `-chrome.zip` for Chrome, Brave, Edge and Opera, or `-firefox-full.zip` for Firefox and LibreWolf.
 
 - Chrome and other Chromium browsers: unzip it, open `chrome://extensions`, turn on Developer mode, choose Load unpacked, and select the unzipped folder.
 - Firefox and LibreWolf: open `about:debugging#/runtime/this-firefox`, choose Load Temporary Add-on, and select the zip. Firefox removes temporary add-ons when it closes, so load it again each session.
 
-Want it signed and in the official stores, with no more temporary loads? [Open an issue](https://github.com/jamubc/2ManyTabs-MCP/issues) to ask.
+The Firefox store version (`-firefox.zip`) has everything except `execute_script`, which Mozilla's add-on rules don't allow; `-firefox-full.zip` keeps it.
 
 ### 3. Pair them
 
@@ -122,7 +122,7 @@ Tab ids look like `chrome:12` or `firefox:34`, and several browsers can be conne
 | `snapshot_tabs` | Saves a record of every open tab (title, link, window, group, pinned, last used) to a file on your computer |
 | `reopen_tabs` | Reopens tabs from a saved record that are no longer open, with `match` and `dry_run` |
 | `list_tabs` | Lists open tabs across browsers, grouped by domain or window, with `query`, `duplicates_only`, `browser` and `show_urls`; shows up to 1,000 tabs and says when there are more |
-| `execute_script` | Runs JavaScript in a tab (Firefox only), in the `ISOLATED` or `MAIN` world, and returns the result. Needs **Read pages** and **Run scripts** |
+| `execute_script` | Runs JavaScript in a tab after you approve it, in the `ISOLATED` or `MAIN` world, and returns the result. Needs **Read pages** and **Run scripts**; see [Compatibility](#compatibility) |
 | `get_tab_text` | Returns the body text of a loaded tab. Needs **Read pages** |
 | `close_tabs` | Closes tabs by `tab_ids`, `match` or `duplicates`, with `dry_run` to preview. Leaves pinned tabs unless asked, and needs `expected_count` to close more than 10 |
 | `open_tabs` | Opens the given `urls`, adding `https://` when no scheme is present |
@@ -136,7 +136,7 @@ Tab ids look like `chrome:12` or `firefox:34`, and several browsers can be conne
 Two switches in the extension popup are off by default:
 
 - **Read pages** lets `get_tab_text` read the text of any page. Turning it on asks your browser to allow access to all sites; turning it off takes that access back.
-- **Run scripts** (Firefox only) lets `execute_script` run JavaScript in any page with your logins. It needs Read pages, and turns off again whenever Read pages does.
+- **Run scripts** lets `execute_script` run JavaScript in a page with your logins. Before each script runs, a window shows you the code and the tab: run it once, always on that site, or not at all. It needs Read pages, and turns off again whenever Read pages does, which also forgets the sites you always allowed. In Chrome, also turn on **Allow User Scripts** on the extension's details page; the popup has a link.
 
 ## Usage
 
@@ -153,7 +153,7 @@ Ask your agent in plain words. Some things to try:
 | "Summarise the article in my current tab" | Reads the page text and summarises it (needs Read pages) |
 | "Find the tab with my flight booking and bring it to the front" | Searches titles and addresses, then switches to it |
 | "Open the docs for React, Vue and Svelte" | Opens each site in a new tab |
-| "Get every image link on this page" (Firefox) | Runs a script in the tab and returns the links (needs Read pages and Run scripts) |
+| "Get every image link on this page" | Runs a script in the tab once you approve it, and returns the links (needs Read pages and Run scripts) |
 
 ## Cleaning up lots of tabs
 
@@ -186,7 +186,7 @@ Ask your AI to "bring back" tabs and it reopens them from the newest list. Delet
 |---|---|---|
 | Tab tools | Yes | Yes |
 | Tab groups | Yes | Yes |
-| `execute_script` | No, returns an error | Yes |
+| `execute_script` | Chrome 135 or newer, with Allow User Scripts on | Full build only (`-firefox-full.zip`), not the store version |
 | Last-used times in `cluster_tabs` and records | Chrome 121 or newer | Yes |
 
 Chrome and Firefox can be connected at the same time. Brave, Edge and Opera use the Chrome build.
