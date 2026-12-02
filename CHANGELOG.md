@@ -13,6 +13,9 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - Firefox: the extension now needs Firefox 140 or newer and declares what it sends to the host, using Firefox's built-in consent: browsing activity (tab URLs and titles) always, and website content only once you turn on "Read pages".
 
+### Fixed
+- `snapshot_tabs` no longer saves tabs from private windows when the extension is allowed to run there.
+
 ### Added
 - The pairing handshake names a bridge protocol. When a store-updated extension meets an older host, or the other way round, the extension popup and the host's tool errors say which one to update, instead of failing as a pairing problem.
 

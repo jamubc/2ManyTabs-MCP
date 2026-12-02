@@ -74,6 +74,12 @@ describe('queryTabs', () => {
     assert.equal(tabs[0].lastAccessed, 1760000000000);
     assert.equal(tabs[1].lastAccessed, undefined);
   });
+
+  it('passes incognito through, so private-window tabs can be left out of records', async () => {
+    browser.tabs.query = async () => [{ id: 1, windowId: 1, incognito: true }, { id: 2, windowId: 2, incognito: false }];
+    const tabs = await queryTabs();
+    assert.deepEqual(tabs.map((t) => t.incognito), [true, false]);
+  });
 });
 
 describe('groupTabs', () => {

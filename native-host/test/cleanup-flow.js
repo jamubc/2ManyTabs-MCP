@@ -63,8 +63,11 @@ assert(!/blood test/.test(summary), 'private title hidden');
 assert(/editing 1/.test(summary), 'studio draft flagged as editing');
 
 console.error('snapshot_tabs');
+tabs.push(t('https://private.test/', 'Private window tab', { incognito: true }));
 const snap = JSON.parse(await run('snapshot_tabs', {}));
+tabs.pop();
 assert(snap.tabs === 18 && fs.existsSync(snap.path), `record written with 18 tabs (${snap.record})`);
+assert(!fs.readFileSync(snap.path, 'utf8').includes('private.test'), 'tabs in private windows are left out of the record');
 
 console.error('close_tabs');
 const dry = JSON.parse(await run('close_tabs', { match: 'youtube.com', dry_run: true, duplicates: false, include_pinned: false }));

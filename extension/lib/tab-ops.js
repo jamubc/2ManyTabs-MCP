@@ -38,6 +38,7 @@ export async function queryTabs() {
     audible:  t.audible,
     status:   t.status,
     lastAccessed: t.lastAccessed,
+    incognito: t.incognito,
   }));
 }
 
