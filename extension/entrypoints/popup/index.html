@@ -294,7 +294,25 @@
       word-break: break-all;
     }
 
-    .setting[hidden] { display: none; }
+    .setting[hidden],
+    .setting-hint[hidden] { display: none; }
+
+    .setting-hint strong { color: var(--muted); font-weight: 600; }
+
+    .link-button {
+      padding: 0;
+      font: inherit;
+      color: var(--amber);
+      background: none;
+      border: 0;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .link-button:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 1px;
+    }
 
     .toggle-input:disabled + .toggle-slider {
       opacity: 0.4;
@@ -392,9 +410,13 @@
     <div class="setting" id="runScriptsRow" hidden>
       <div>
         <div class="setting-name">Run scripts</div>
-        <div class="setting-hint">Lets the agent run JavaScript in any page, as you. Needs Read pages</div>
+        <div class="setting-hint" id="runScriptsHint">Lets the agent run JavaScript in a page, as you, after you approve each script. Needs Read pages</div>
+        <div class="setting-hint" id="userScriptsNeeded" hidden>
+          Also turn on <strong>Allow User Scripts</strong> in this extension's details.
+          <button type="button" class="link-button" id="openDetails">Open details</button>
+        </div>
       </div>
-      <label class="toggle-container" aria-label="Let the agent run JavaScript in any page">
+      <label class="toggle-container" aria-label="Let the agent run JavaScript in a page after you approve it">
         <input type="checkbox" id="runScriptsToggle" class="toggle-input">
         <span class="toggle-slider"></span>
       </label>

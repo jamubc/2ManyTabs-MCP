@@ -85,9 +85,8 @@ assert(resFirefox?.result === 'Executed in Firefox tab 20', 'Targeted call route
 const resChrome = await callExtension('activate_tab', { tab_id: 11 });
 assert(resChrome?.success === true, 'Targeted call auto-routed to Chrome tab 11 via tab cache');
 
-let chromeErr = null;
-try { await callExtension('execute_script', { tab_id: 'chrome:11', script: '1' }); } catch (e) { chromeErr = e; }
-assert(/not available in Chrome/.test(chromeErr?.message), 'execute_script on a Chrome tab is refused with a clear message');
+const chromeScript = await callExtension('execute_script', { tab_id: 'chrome:11', script: '1' });
+assert(chromeScript?.result === 'Executed in Chrome tab 11', 'execute_script on a Chrome tab is routed to Chrome, which decides');
 
 const act = chromeActivity.find((a) => a.action === 'activate_tab');
 assert(act?.target === 'chrome_inst' && act?.agent === 0, 'Every routed call is announced with its target browser and agent');

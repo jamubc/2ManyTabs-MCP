@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Run this script? - 2ManyTabs MCP</title>
+  <style>
+    :root {
+      --ink: #0e1013;
+      --ink-raised: #16191e;
+      --bay: #090a0c;
+      --line: #262a31;
+      --text: #efece6;
+      --muted: #9a958b;
+      --faint: #6b675f;
+      --amber: #ffb547;
+      --red: #ff6b5b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      background: radial-gradient(120% 90% at 50% 0%, var(--ink-raised) 0%, var(--ink) 70%);
+      color: var(--muted);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    h1 {
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .target-title {
+      color: var(--text);
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+
+    .target-url {
+      font-size: 11px;
+      color: var(--faint);
+      overflow-wrap: anywhere;
+    }
+
+    .world {
+      font-size: 11px;
+      color: var(--amber);
+    }
+
+    pre {
+      flex: 1;
+      min-height: 120px;
+      overflow: auto;
+      padding: 10px;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--text);
+      background: var(--bay);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .note {
+      font-size: 11px;
+      color: var(--faint);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      padding: 6px 12px;
+      font: inherit;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--text);
+    }
+
+    button.primary {
+      color: var(--ink);
+      background: var(--amber);
+      border-color: var(--amber);
+    }
+
+    button.deny { margin-left: auto; color: var(--red); }
+
+    button:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 1px;
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1 id="heading">Run this script?</h1>
+  <div id="request" hidden>
+    <div>Your AI agent wants to run this JavaScript in:</div>
+    <div class="target-title" id="tabTitle"></div>
+    <div class="target-url" id="tabUrl"></div>
+    <div class="world" id="world" hidden>Runs inside the page's own JavaScript, with the page's access.</div>
+  </div>
+  <pre id="script" hidden></pre>
+  <div class="note" id="note">It can read and change anything on that page, as you. Only run code you understand or trust.</div>
+  <div class="actions" id="actions" hidden>
+    <button type="button" class="primary" id="once">Run once</button>
+    <button type="button" id="always" hidden></button>
+    <button type="button" class="deny" id="deny">Don't run</button>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@ import { loadPairingCode, challenge, authenticate, PROTOCOL } from './lib/auth.j
 const WS_PORT         = Number(process.env.MANYTABS_BRIDGE_PORT) || 9876;
 const PEER_PATH       = '/peer';
 const CALL_TIMEOUT_MS = 10_000;
+const SCRIPT_TIMEOUT_MS = 130_000;
 const ROUTE_GRACE_MS  = 3_500;
 
 const ALLOWED_EXTENSION_ORIGIN_PREFIXES = ['chrome-extension://', 'moz-extension://'];
@@ -24,10 +25,6 @@ const EXT_OLDER_MSG =
 const HOST_OLDER_MSG =
   'The 2ManyTabs MCP extension is newer than this host, so the two cannot talk. Update 2manytabs-mcp-host ' +
   'in every MCP client to the version shown for the extension on its browser extensions page, and restart them.';
-
-const CHROME_NO_SCRIPTING_MSG =
-  'Sorry, scripting is not available in Chrome: its extension rules block running script text. ' +
-  'Open the page in Firefox and use its firefox: tab id instead.';
 
 const PNA_HEADERS = {
   'Access-Control-Allow-Origin':          '*',
@@ -225,6 +222,10 @@ function handlePeerConnection(socket) {
   socket.on('error', () => { });
 }
 
+function timeoutFor(action) {
+  return action === 'execute_script' ? SCRIPT_TIMEOUT_MS : CALL_TIMEOUT_MS;
+}
+
 function deliver(client, action, params = {}, agent = 0) {
   return new Promise((resolve, reject) => {
     if (!client?.socket || client.socket.readyState !== WebSocket.OPEN) {
@@ -233,8 +234,8 @@ function deliver(client, action, params = {}, agent = 0) {
     const id = ++wireId;
     const timer = setTimeout(() => {
       inflight.delete(id);
-      reject(new Error('Timed out waiting for browser extension response (10s).'));
-    }, CALL_TIMEOUT_MS);
+      reject(new Error(`Timed out waiting for browser extension response (${timeoutFor(action) / 1000}s).`));
+    }, timeoutFor(action));
     inflight.set(id, { socket: client.socket, resolve, reject, timer });
     client.socket.send(JSON.stringify({ id, action, ...params }));
     broadcastActivity(client.id, action, agent);
@@ -401,9 +402,6 @@ async function routeCall(action, params = {}, agent = 0) {
 
   if (params.tab_id !== undefined) {
     const { client, cleanId } = resolveTarget(params.tab_id, params.browser, tabClientIndex);
-    if (action === 'execute_script' && client.browser === 'chrome') {
-      throw new Error(CHROME_NO_SCRIPTING_MSG);
-    }
     return sendToClient(client, action, withoutBrowser(params, { tab_id: cleanId }));
   }
 
@@ -481,8 +479,8 @@ function followerCall(action, params) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       proxyPending.delete(peerReqId);
-      reject(new Error('Timed out waiting for browser extension response (10s).'));
-    }, CALL_TIMEOUT_MS);
+      reject(new Error(`Timed out waiting for browser extension response (${timeoutFor(action) / 1000}s).`));
+    }, timeoutFor(action));
     proxyPending.set(peerReqId, { resolve, reject, timer });
     peerSocket.send(JSON.stringify({ type: 'call', peerReqId, action, params }));
   });

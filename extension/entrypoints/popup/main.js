@@ -1,4 +1,6 @@
-import { PAGE_ACCESS, RUN_SCRIPTS_KEY } from '../../lib/permissions.js';
+import {
+  PAGE_ACCESS, RUN_SCRIPTS_KEY, SCRIPT_SITES_KEY, SCRIPT_ENGINE, USER_SCRIPTS, userScriptsAvailable,
+} from '../../lib/permissions.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -233,15 +235,26 @@ document.getElementById('pairForm').addEventListener('submit', (e) => {
 const pageAccessToggle = document.getElementById('pageAccessToggle');
 const runScriptsToggle = document.getElementById('runScriptsToggle');
 
-// Only Firefox can run script text from an extension, so only its build shows the switch.
-document.getElementById('runScriptsRow').hidden = import.meta.env.BROWSER !== 'firefox';
+const runScriptsHint = document.getElementById('runScriptsHint');
+const userScriptsNeeded = document.getElementById('userScriptsNeeded');
+
+document.getElementById('runScriptsRow').hidden = SCRIPT_ENGINE === 'none';
 
 async function renderPageAccess() {
   const readPages = await browser.permissions.contains(PAGE_ACCESS);
-  const { [RUN_SCRIPTS_KEY]: runScripts } = await browser.storage.local.get(RUN_SCRIPTS_KEY);
+  const granted = SCRIPT_ENGINE !== 'userScripts' || await browser.permissions.contains(USER_SCRIPTS);
+  const { [RUN_SCRIPTS_KEY]: runScripts, [SCRIPT_SITES_KEY]: sites = [] } =
+    await browser.storage.local.get([RUN_SCRIPTS_KEY, SCRIPT_SITES_KEY]);
+  const on = readPages && granted && runScripts === true;
   pageAccessToggle.checked = readPages;
   runScriptsToggle.disabled = !readPages;
-  runScriptsToggle.checked = readPages && runScripts === true;
+  runScriptsToggle.checked = on;
+  runScriptsHint.textContent = !on
+    ? 'Lets the agent run JavaScript in a page, as you, after you approve each script. Needs Read pages'
+    : sites.length
+      ? `Asks before each script, except on ${sites.length} site${sites.length === 1 ? '' : 's'} you always allowed. Turn off to forget them`
+      : 'Asks before each script';
+  userScriptsNeeded.hidden = !(on && SCRIPT_ENGINE === 'userScripts' && !userScriptsAvailable());
 }
 
 pageAccessToggle.addEventListener('change', () => {
@@ -253,7 +266,17 @@ pageAccessToggle.addEventListener('change', () => {
 });
 
 runScriptsToggle.addEventListener('change', () => {
-  browser.storage.local.set({ [RUN_SCRIPTS_KEY]: runScriptsToggle.checked }).finally(renderPageAccess);
+  const on = runScriptsToggle.checked;
+  let grant = Promise.resolve(true);
+  if (SCRIPT_ENGINE === 'userScripts') grant = on ? browser.permissions.request(USER_SCRIPTS) : browser.permissions.remove(USER_SCRIPTS);
+  grant
+    .then((ok) => browser.storage.local.set({ [RUN_SCRIPTS_KEY]: on && ok === true, ...(on ? {} : { [SCRIPT_SITES_KEY]: [] }) }))
+    .catch(() => {})
+    .finally(renderPageAccess);
+});
+
+document.getElementById('openDetails').addEventListener('click', () => {
+  browser.tabs.create({ url: `chrome://extensions/?id=${browser.runtime.id}` });
 });
 
 load();

@@ -1,16 +1,20 @@
 import {
   queryTabs, closeTabs, openTabs, groupTabs, ungroupTabs,
   queryGroups, updateGroup, activateTab, updateTab, getTabText,
-  executeScript,
+  executeScript, executeUserScript, scriptTarget, requireUserScripts,
 } from '../lib/tab-ops.js';
 import { startHandshake, BAD_PAIRING, BAD_HOST, OTHER_PROTOCOL, PROTOCOL } from '../lib/pairing.js';
-import { RUN_SCRIPTS_KEY } from '../lib/permissions.js';
+import { RUN_SCRIPTS_KEY, SCRIPT_SITES_KEY, SCRIPT_ENGINE } from '../lib/permissions.js';
+import { askToRun, handleApprovalMessage, handleWindowRemoved } from '../lib/approval.js';
 
 const WS_URL = 'ws://127.0.0.1:9876';
 const ALARM_NAME = '2manytabs-mcp-reconnect';
 const BROWSER_TYPE = (typeof import.meta !== 'undefined' && import.meta.env?.BROWSER) ? import.meta.env.BROWSER : 'chrome';
 const INSTANCE_ID = `${BROWSER_TYPE}_${Math.random().toString(36).slice(2, 8)}`;
 const PAIRING_ON_CLOSE = { [BAD_PAIRING]: 'rejected', [BAD_HOST]: 'untrusted-host' };
+const NO_SCRIPTS_MSG =
+  'Running scripts is not in the Firefox store version of 2ManyTabs MCP, because Mozilla\'s add-on rules do not allow it. ' +
+  'Use a Chrome tab, or install the full Firefox build from https://github.com/jamubc/2ManyTabs-MCP/releases.';
 
 export default defineBackground(() => {
   let ws = null;
@@ -123,8 +127,25 @@ export default defineBackground(() => {
   // Taking back page access, from the popup or the browser's settings, also turns scripts off,
   // so granting it again later doesn't silently bring them back.
   browser.permissions.onRemoved.addListener(() => {
-    browser.storage.local.set({ [RUN_SCRIPTS_KEY]: false });
+    browser.storage.local.set({ [RUN_SCRIPTS_KEY]: false, [SCRIPT_SITES_KEY]: [] });
   });
+
+  browser.permissions.onAdded.addListener((added) => {
+    if (added.permissions?.includes('userScripts')) browser.storage.local.set({ [RUN_SCRIPTS_KEY]: true });
+  });
+
+  browser.runtime.onMessage.addListener(handleApprovalMessage);
+  browser.windows.onRemoved.addListener(handleWindowRemoved);
+
+  async function runScript(msg) {
+    if (SCRIPT_ENGINE === 'none') throw new Error(NO_SCRIPTS_MSG);
+    const tab = await scriptTarget(msg.tab_id, msg.script);
+    if (SCRIPT_ENGINE === 'userScripts') requireUserScripts();
+    await askToRun(tab, msg.script, msg.world);
+    return SCRIPT_ENGINE === 'eval'
+      ? executeScript(msg.tab_id, msg.script, msg.world)
+      : executeUserScript(msg.tab_id, msg.script, msg.world);
+  }
 
   function disconnect() {
     if (ws) {
@@ -161,10 +182,7 @@ export default defineBackground(() => {
       case 'activate_tab':    return activateTab(msg.tab_id);
       case 'update_tab':      return updateTab(msg.tab_id, msg.url, msg.pinned, msg.muted);
       case 'get_tab_text':    return getTabText(msg.tab_id);
-      case 'execute_script':
-        // The host refuses this for Chrome too; the extension must not rely on that.
-        if (BROWSER_TYPE !== 'firefox') throw new Error('execute_script is only available in Firefox.');
-        return executeScript(msg.tab_id, msg.script, msg.world);
+      case 'execute_script':   return runScript(msg);
       case 'ping':            return { pong: true };
       default:
         throw new Error(`Unknown action: ${msg.action}`);

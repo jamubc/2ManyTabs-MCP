@@ -1,5 +1,6 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 
 function makeBrowser() {
   return {
@@ -52,7 +53,7 @@ globalThis.WebSocket = class {
   close() {}
 };
 
-let queryTabs, groupTabs, updateGroup, updateTab, getTabText, executeScript;
+let queryTabs, groupTabs, updateGroup, updateTab, getTabText, executeScript, executeUserScript;
 
 before(async () => {
   const bg = await import('../../extension/lib/tab-ops.js');
@@ -62,6 +63,7 @@ before(async () => {
   updateTab = bg.updateTab;
   getTabText = bg.getTabText;
   executeScript = bg.executeScript;
+  executeUserScript = bg.executeUserScript;
 });
 
 describe('queryTabs', () => {
@@ -350,3 +352,83 @@ describe('executeScript', () => {
   });
 });
 
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+function userScriptsRunning(context = {}) {
+  const calls = [];
+  browser.userScripts = {
+    getScripts: async () => [],
+    execute: async (injection) => {
+      calls.push(injection);
+      let value;
+      try {
+        value = vm.runInNewContext(injection.js[0].code, context);
+      } catch {
+        return [{ result: null }];
+      }
+      return [{ result: await value }];
+    },
+  };
+  return calls;
+}
+
+describe('executeUserScript', () => {
+  before(() => {
+    browser.storage.local.get = async () => ({ runScripts: true });
+    browser.permissions.contains = async () => true;
+    browser.tabs.get = async () => ({ url: 'https://example.com' });
+  });
+
+  it('runs an expression once and returns its value', async () => {
+    const calls = userScriptsRunning({ document: { title: 'Inbox' } });
+    assert.deepEqual(plain(await executeUserScript(1, 'document.title')), { success: true, result: 'Inbox' });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].world, 'USER_SCRIPT');
+    assert.deepEqual(calls[0].target, { tabId: 1 });
+  });
+
+  it('runs a function body when the script is not an expression', async () => {
+    const calls = userScriptsRunning();
+    assert.deepEqual(plain(await executeUserScript(1, 'const a = 2;\nreturn a * 21;')), { success: true, result: 42 });
+    assert.equal(calls.length, 2);
+  });
+
+  it('awaits a promise and keeps a trailing line comment from breaking the wrapper', async () => {
+    userScriptsRunning();
+    assert.deepEqual(plain(await executeUserScript(1, 'await Promise.resolve(7) // seven')), { success: true, result: 7 });
+  });
+
+  it('never runs a script twice when it throws', async () => {
+    const counter = { n: 0 };
+    const calls = userScriptsRunning({ counter });
+    const res = await executeUserScript(1, "(() => { counter.n++; JSON.parse('not json'); })()");
+    assert.equal(res.success, false);
+    assert.match(res.error, /SyntaxError/);
+    assert.equal(counter.n, 1);
+    assert.equal(calls.length, 1);
+  });
+
+  it('runs in the page when asked for the MAIN world', async () => {
+    const calls = userScriptsRunning();
+    await executeUserScript(1, '1', 'MAIN');
+    assert.equal(calls[0].world, 'MAIN');
+  });
+
+  it('returns the browser error when the script cannot be injected', async () => {
+    browser.userScripts = { getScripts: async () => [], execute: async () => { throw new Error('Cannot access contents of the page.'); } };
+    assert.deepEqual(await executeUserScript(1, '1'), { success: false, error: 'Cannot access contents of the page.' });
+  });
+
+  it('says how to allow user scripts when the browser blocks them', async () => {
+    delete browser.userScripts;
+    await assert.rejects(() => executeUserScript(1, '1'), /Allow User Scripts/);
+  });
+
+  it('checks Run scripts before anything else', async () => {
+    browser.storage.local.get = async () => ({});
+    const calls = userScriptsRunning();
+    await assert.rejects(() => executeUserScript(1, '1'), /Running scripts is off/);
+    assert.equal(calls.length, 0);
+    browser.storage.local.get = async () => ({ runScripts: true });
+  });
+});

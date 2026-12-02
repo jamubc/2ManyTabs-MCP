@@ -1,4 +1,4 @@
-import { PAGE_ACCESS, RUN_SCRIPTS_KEY } from './permissions.js';
+import { PAGE_ACCESS, RUN_SCRIPTS_KEY, userScriptsAvailable } from './permissions.js';
 
 async function requirePageAccess() {
   if (!(await browser.permissions.contains(PAGE_ACCESS))) {
@@ -256,7 +256,7 @@ export async function getTabText(tabId) {
   return { text: results[0].result || '' };
 }
 
-export async function executeScript(tabId, script, world = 'ISOLATED') {
+export async function scriptTarget(tabId, script) {
   if (typeof tabId !== 'number') {
     throw new Error('Provide a numeric tab ID.');
   }
@@ -277,6 +277,12 @@ export async function executeScript(tabId, script, world = 'ISOLATED') {
       url.startsWith('edge://') || url.startsWith('moz-extension://') || url.startsWith('about:')) {
     throw new Error('Scripting is not permitted on restricted system URLs.');
   }
+
+  return tab;
+}
+
+export async function executeScript(tabId, script, world = 'ISOLATED') {
+  await scriptTarget(tabId, script);
 
   if (!browser.scripting) {
     throw new Error('Scripting is not supported in this browser.');
@@ -315,4 +321,43 @@ export async function executeScript(tabId, script, world = 'ISOLATED') {
   }
 
   return results[0].result;
+}
+
+const SETTLE =
+  '.then((value) => { try { return { success: true, result: value === undefined ? null : JSON.parse(JSON.stringify(value)) }; } ' +
+  'catch (err) { return { success: false, error: String(err) }; } }, ' +
+  '(err) => ({ success: false, error: String((err && (err.stack || err.message)) || err) }))';
+
+export function requireUserScripts() {
+  if (!userScriptsAvailable()) {
+    throw new Error('The browser is not letting 2ManyTabs MCP run scripts. The user can turn on "Allow User Scripts" ' +
+      'on the extension\'s details page (open the browser\'s extensions page, then Details on 2ManyTabs MCP).');
+  }
+}
+
+export async function executeUserScript(tabId, script, world = 'ISOLATED') {
+  await scriptTarget(tabId, script);
+  requireUserScripts();
+
+  const run = async (code) => {
+    try {
+      const results = await browser.userScripts.execute({
+        target: { tabId },
+        world: world === 'MAIN' ? 'MAIN' : 'USER_SCRIPT',
+        injectImmediately: true,
+        js: [{ code }],
+      });
+      return results?.[0];
+    } catch (err) {
+      return { error: err.message };
+    }
+  };
+
+  let ran = await run(`(async () => (\n${script}\n))()${SETTLE}`);
+  if (!ran || ran.error || ran.result === undefined || ran.result === null) {
+    ran = await run(`(async () => {\n${script}\n})()${SETTLE}`);
+  }
+
+  if (ran?.error) return { success: false, error: ran.error };
+  return ran?.result ?? { success: false, error: 'No execution result returned from browser.' };
 }

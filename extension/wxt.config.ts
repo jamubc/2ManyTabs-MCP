@@ -16,7 +16,7 @@ export default defineConfig({
     // MV2 (Firefox) has no optional_host_permissions; origins go in optional_permissions.
     ...(browser === 'firefox'
       ? { optional_permissions: ['scripting', '*://*/*'] }
-      : { optional_permissions: ['scripting'], optional_host_permissions: ['*://*/*'] }),
+      : { optional_permissions: ['scripting', 'userScripts'], optional_host_permissions: ['*://*/*'] }),
     ...(browser === 'firefox' ? {
       browser_specific_settings: {
         gecko: {
