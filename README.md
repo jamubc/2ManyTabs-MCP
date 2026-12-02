@@ -182,10 +182,10 @@ Ask your AI to "bring back" tabs and it reopens them from the newest list. Delet
 
 ## Compatibility
 
-| | Chrome and Chromium | Firefox |
+| | Chrome and Chromium | Firefox 140 or newer |
 |---|---|---|
 | Tab tools | Yes | Yes |
-| Tab groups | Yes | 139 or newer |
+| Tab groups | Yes | Yes |
 | `execute_script` | No, returns an error | Yes |
 | Last-used times in `cluster_tabs` and records | Chrome 121 or newer | Yes |
 

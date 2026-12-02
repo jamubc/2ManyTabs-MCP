@@ -21,8 +21,8 @@ export default defineConfig({
       browser_specific_settings: {
         gecko: {
           id: '2manytabs-mcp@jamubc.github.io',
-          strict_min_version: '139.0',
-          data_collection_permissions: { required: ['none'] },
+          strict_min_version: '140.0',
+          data_collection_permissions: { required: ['browsingActivity'], optional: ['websiteContent'] },
         },
       },
     } : {}),
