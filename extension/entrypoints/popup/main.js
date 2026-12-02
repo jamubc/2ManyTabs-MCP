@@ -148,12 +148,26 @@ function pairCommand() {
   return command;
 }
 
+function hostVersion() {
+  const version = document.createElement('code');
+  version.textContent = browser.runtime.getManifest().version;
+  return version;
+}
+
 // Pairing states the background script records, with the status and hint the popup shows when not connected.
 const PAIRING = {
   unpaired: { status: 'Not paired', hint: () => ['Run ', pairCommand(), ' and paste the code it prints'] },
   checking: { status: 'Disconnected', hint: () => ['Waiting for the MCP host to check the code'] },
   paired: { status: 'Disconnected', hint: () => ['Paired with the MCP host'] },
   rejected: { status: 'Wrong code', hint: () => ['The host rejected this code. Get the current one with ', pairCommand()] },
+  'update-host': {
+    status: 'Update the host',
+    hint: () => ['This extension is newer than your MCP host. Set 2manytabs-mcp-host to ', hostVersion(), ' in every MCP client and restart them'],
+  },
+  'update-extension': {
+    status: 'Update the extension',
+    hint: () => ['Your MCP host is newer than this extension. Update the extension, or restart the browser to apply a downloaded update'],
+  },
   'untrusted-host': {
     status: 'Untrusted host',
     hint: () => ['The MCP host did not prove your pairing code, so the extension ignored it. Update the host if it is older than this extension'],

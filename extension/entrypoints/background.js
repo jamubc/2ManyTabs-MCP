@@ -3,7 +3,7 @@ import {
   queryGroups, updateGroup, activateTab, updateTab, getTabText,
   executeScript,
 } from '../lib/tab-ops.js';
-import { startHandshake, BAD_PAIRING, BAD_HOST } from '../lib/pairing.js';
+import { startHandshake, BAD_PAIRING, BAD_HOST, OTHER_PROTOCOL, PROTOCOL } from '../lib/pairing.js';
 import { RUN_SCRIPTS_KEY } from '../lib/permissions.js';
 
 const WS_URL = 'ws://127.0.0.1:9876';
@@ -45,6 +45,9 @@ export default defineBackground(() => {
 
     socket.onclose = (event) => {
       if (PAIRING_ON_CLOSE[event.code]) browser.storage.local.set({ pairing: PAIRING_ON_CLOSE[event.code] });
+      if (event.code === OTHER_PROTOCOL) {
+        browser.storage.local.set({ pairing: handshake.hostProtocol < PROTOCOL ? 'update-host' : 'update-extension' });
+      }
       if (ws === socket) ws = null;
       setStatus(false);
       setTimeout(() => { if (!isAlive()) connect(); }, 2000);

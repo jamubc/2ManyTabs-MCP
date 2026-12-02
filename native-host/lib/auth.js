@@ -10,6 +10,8 @@ import { appDataDir } from './paths.js';
 
 export const BAD_PAIRING = 4001; // the client's proof was wrong or missing
 export const BAD_HOST = 4002; // the host's proof was wrong
+export const OTHER_PROTOCOL = 4004;
+export const PROTOCOL = 1;
 const AUTH_TIMEOUT_MS = 5_000;
 
 export function pairingCodeFile(env = process.env) {
@@ -47,7 +49,7 @@ export function proofMatches(code, role, nonce, given) {
 
 // Host side of the handshake. Calls onAuthed once the client has proved the code and the host
 // has proved it back; anything else closes the socket.
-export function challenge(socket, code, onAuthed) {
+export function challenge(socket, code, onAuthed, onOtherProtocol = () => {}) {
   const nonce = newNonce();
   const timer = setTimeout(() => socket.close(BAD_PAIRING, 'Pairing timed out'), AUTH_TIMEOUT_MS);
   socket.on('close', () => clearTimeout(timer));
@@ -59,10 +61,15 @@ export function challenge(socket, code, onAuthed) {
       socket.close(BAD_PAIRING, 'Wrong pairing code');
       return;
     }
+    if (msg.protocol !== PROTOCOL) {
+      onOtherProtocol(msg.protocol ?? 0);
+      socket.close(OTHER_PROTOCOL, `Bridge protocol ${msg.protocol ?? 0}, host speaks ${PROTOCOL}`);
+      return;
+    }
     socket.send(JSON.stringify({ type: 'welcome', proof: proof(code, 'host', msg.nonce) }));
     onAuthed();
   });
-  socket.send(JSON.stringify({ type: 'challenge', nonce }));
+  socket.send(JSON.stringify({ type: 'challenge', nonce, protocol: PROTOCOL }));
 }
 
 // Client side of the handshake, for followers and tests. Resolves once the host has proved
@@ -77,7 +84,7 @@ export function authenticate(socket, code, onMessage = () => {}) {
       try { msg = JSON.parse(raw); } catch { return; }
       if (authed) return onMessage(msg);
       if (msg.type === 'challenge') {
-        socket.send(JSON.stringify({ type: 'auth', nonce: myNonce, proof: proof(code, 'client', msg.nonce) }));
+        socket.send(JSON.stringify({ type: 'auth', nonce: myNonce, proof: proof(code, 'client', msg.nonce), protocol: PROTOCOL }));
       } else if (msg.type === 'welcome') {
         if (!proofMatches(code, 'host', myNonce, msg.proof)) {
           socket.close(BAD_HOST, 'Host failed to prove the pairing code');

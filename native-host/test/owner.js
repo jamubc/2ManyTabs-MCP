@@ -1,6 +1,7 @@
 import { startBridge, callExtension, isExtensionConnected, bridgeStatus } from '../bridge.js';
 import { WebSocket } from 'ws';
 import { usePairingFile, connectPaired, closeCode } from './pairing.js';
+import { proof, newNonce, PROTOCOL, OTHER_PROTOCOL } from '../lib/auth.js';
 
 const PORT = Number(process.env.MANYTABS_BRIDGE_PORT) || 9876;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -56,6 +57,33 @@ await sleep(150);
 let emsg = '';
 try { await callExtension('ping'); } catch (e) { emsg = e.message; }
 assert(/not connected/i.test(emsg), 'call rejects with the clear "not connected" message when the extension is gone');
+
+async function extensionSpeaking(protocol) {
+  const socket = new WebSocket(`ws://127.0.0.1:${PORT}/`, { origin });
+  socket.on('message', (raw) => {
+    const msg = JSON.parse(raw);
+    if (msg.type === 'challenge') socket.send(JSON.stringify({ type: 'auth', nonce: newNonce(), proof: proof(code, 'client', msg.nonce), protocol }));
+  });
+  const closed = await closeCode(socket);
+  let message = '';
+  try { await callExtension('ping'); } catch (e) { message = e.message; }
+  return { closed, message };
+}
+
+const newer = await extensionSpeaking(PROTOCOL + 1);
+assert(newer.closed === OTHER_PROTOCOL, `a paired extension on another protocol is closed with ${OTHER_PROTOCOL}`);
+assert(/newer than this host/.test(newer.message), 'calls then say the extension is newer and the host needs updating');
+assert(!isExtensionConnected(), 'an extension on another protocol is never registered');
+
+const older = await extensionSpeaking(undefined);
+assert(/older than this host/.test(older.message), 'an extension that names no protocol is reported as older');
+
+const back = await connectPaired(`ws://127.0.0.1:${PORT}/`, { origin }, code, () => {});
+back.close();
+await sleep(150);
+let after = '';
+try { await callExtension('ping'); } catch (e) { after = e.message; }
+assert(/not connected/i.test(after), 'a matching extension clears the protocol message');
 
 console.error(failures === 0 ? '\nOWNER PATH: ALL PASS' : `\nOWNER PATH: ${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

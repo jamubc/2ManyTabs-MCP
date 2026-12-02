@@ -2,12 +2,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { newNonce, proof, proofMatches } from './auth.js';
+import { newNonce, proof, proofMatches, PROTOCOL, OTHER_PROTOCOL } from './auth.js';
 
 globalThis.crypto ??= webcrypto; // Node 18
-const { startHandshake, BAD_HOST } = await import('../../extension/lib/pairing.js');
+const extension = await import('../../extension/lib/pairing.js');
+const { startHandshake, BAD_HOST } = extension;
 
-const challenge = (nonce) => ({ type: 'challenge', nonce });
+const challenge = (nonce, protocol = PROTOCOL) => ({ type: 'challenge', nonce, protocol });
 
 describe('startHandshake', () => {
   it('answers a challenge with a proof the host accepts', async () => {
@@ -39,6 +40,21 @@ describe('startHandshake', () => {
     const hostNonce = newNonce();
     const { send } = await handshake.receive(challenge(hostNonce));
     assert.deepEqual(await handshake.receive({ type: 'welcome', proof: send.proof }), { reject: BAD_HOST });
+  });
+
+  it('speaks the same protocol as the host and says so in its answer', async () => {
+    assert.equal(extension.PROTOCOL, PROTOCOL);
+    assert.equal(extension.OTHER_PROTOCOL, OTHER_PROTOCOL);
+    const handshake = await startHandshake('code');
+    const { send } = await handshake.receive(challenge(newNonce()));
+    assert.equal(send.protocol, PROTOCOL);
+    assert.equal(handshake.hostProtocol, PROTOCOL);
+  });
+
+  it('records the protocol of a host that names none as 0', async () => {
+    const handshake = await startHandshake('code');
+    await handshake.receive({ type: 'challenge', nonce: newNonce() });
+    assert.equal(handshake.hostProtocol, 0);
   });
 
   it('rejects a command sent before pairing', async () => {

@@ -1,6 +1,6 @@
 import http                         from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { loadPairingCode, challenge, authenticate } from './lib/auth.js';
+import { loadPairingCode, challenge, authenticate, PROTOCOL } from './lib/auth.js';
 
 const WS_PORT         = Number(process.env.MANYTABS_BRIDGE_PORT) || 9876;
 const PEER_PATH       = '/peer';
@@ -16,6 +16,14 @@ const EXT_NOT_CONNECTED_MSG =
 const OWNER_UNPAIRED_MSG =
   `Another 2ManyTabs MCP host owns port ${WS_PORT} and the two could not pair: it is most likely an older version, ` +
   'or uses a different pairing code. Update 2manytabs-mcp-host in every MCP client to the same version and restart them.';
+
+const EXT_OLDER_MSG =
+  'The 2ManyTabs MCP extension is older than this host, so the two cannot talk. Update the extension, ' +
+  'or restart the browser to apply an update it has already downloaded.';
+
+const HOST_OLDER_MSG =
+  'The 2ManyTabs MCP extension is newer than this host, so the two cannot talk. Update 2manytabs-mcp-host ' +
+  'in every MCP client to the version shown for the extension on its browser extensions page, and restart them.';
 
 const CHROME_NO_SCRIPTING_MSG =
   'Sorry, scripting is not available in Chrome: its extension rules block running script text. ' +
@@ -39,6 +47,7 @@ const tabClientIndex   = new Map();
 const groupClientIndex = new Map();
 
 let pairingCode     = null;
+let extensionProtocol = null;
 
 let peerSocket      = null;
 let peerReady       = false;
@@ -105,7 +114,10 @@ function attemptBind() {
         socket.close(4003, 'Unauthorized origin');
         return;
       }
-      challenge(socket, pairingCode, () => handleExtensionConnection(socket, req));
+      challenge(socket, pairingCode, () => handleExtensionConnection(socket, req), (theirs) => {
+        extensionProtocol = theirs;
+        log(`Extension speaks bridge protocol ${theirs}, this host ${PROTOCOL}: ${theirs < PROTOCOL ? 'update the extension' : 'update the host'}.`);
+      });
     }
   });
 
@@ -148,6 +160,7 @@ function handleExtensionConnection(socket, req) {
     connectedAt: Date.now(),
   };
 
+  extensionProtocol = null;
   extensionClients.set(clientId, client);
   log(`Extension connected: ${name} (${browser}) [${clientId}]. Total active: ${extensionClients.size}`);
   flushReady();
@@ -499,6 +512,12 @@ function flushReady() {
   while (readyWaiters.length) readyWaiters.shift()();
 }
 
+function notConnectedMessage() {
+  if (role === 'follower' && ownerUnpaired) return OWNER_UNPAIRED_MSG;
+  if (role === 'owner' && extensionProtocol !== null) return extensionProtocol < PROTOCOL ? EXT_OLDER_MSG : HOST_OLDER_MSG;
+  return EXT_NOT_CONNECTED_MSG;
+}
+
 function waitForRoute() {
   if (hasRoute()) return Promise.resolve(role);
   return new Promise((resolve, reject) => {
@@ -511,7 +530,7 @@ function waitForRoute() {
     const timer = setTimeout(() => {
       const i = readyWaiters.indexOf(onReady);
       if (i >= 0) readyWaiters.splice(i, 1);
-      reject(new Error(role === 'follower' && ownerUnpaired ? OWNER_UNPAIRED_MSG : EXT_NOT_CONNECTED_MSG));
+      reject(new Error(notConnectedMessage()));
     }, ROUTE_GRACE_MS);
     readyWaiters.push(onReady);
   });

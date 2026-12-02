@@ -10,6 +10,9 @@ All notable changes to this project will be documented in this file.
 - **Running scripts is a separate switch.** `execute_script` also needs "Run scripts" (Firefox only), off by default and turned off again whenever page access is removed.
 - The extension refuses `execute_script` outside Firefox itself, instead of relying on the host to block it.
 
+### Added
+- The pairing handshake names a bridge protocol. When a store-updated extension meets an older host, or the other way round, the extension popup and the host's tool errors say which one to update, instead of failing as a pairing problem.
+
 ## [3.1.1] - 2026-11-14
 
 ### Security
