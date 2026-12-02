@@ -205,6 +205,10 @@ cd extension && npm install && npm run build && npm run build:firefox
 
 </details>
 
+## Privacy
+
+No servers, accounts or analytics: your tabs go only to the server on your own computer, and from there to the AI app you connected. See [PRIVACY.md](PRIVACY.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
