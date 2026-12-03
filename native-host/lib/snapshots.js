@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { matchesQuery } from './tabs.js';
+import { appDataDir } from './paths.js';
 
 // A record of open tabs, written before anything closes. Records live only in the per-user
 // app-data folder; callers never choose the path, so text from a web page cannot redirect a write.
@@ -11,9 +12,7 @@ const REOPENABLE = /^(https?|file):/i;
 
 export function snapshotDir(env = process.env, platform = process.platform, home = os.homedir()) {
   if (env.MANYTABS_SNAPSHOT_DIR) return env.MANYTABS_SNAPSHOT_DIR;
-  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', '2manytabs', 'snapshots');
-  if (platform === 'win32') return path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), '2manytabs', 'snapshots');
-  return path.join(env.XDG_STATE_HOME || path.join(home, '.local', 'state'), '2manytabs', 'snapshots');
+  return path.join(appDataDir(env, platform, home), 'snapshots');
 }
 
 export function buildRecord(tabs, groups = [], now = new Date()) {

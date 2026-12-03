@@ -1,3 +1,41 @@
+import { PAGE_ACCESS, RUN_SCRIPTS_KEY, siteOf, userScriptsAvailable } from './permissions.js';
+
+const RESTRICTED_URL = /^(chrome|chrome-extension|edge|brave|opera|vivaldi|devtools|moz-extension|about|view-source):/i;
+
+function normalizeTabUrl(url) {
+  if (/^\s*javascript:/i.test(url)) {
+    throw new Error('javascript: URLs are not permitted.');
+  }
+  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+}
+
+function assertApprovedTarget(tab, expected) {
+  if (!expected) return;
+  if (expected.site) {
+    if (siteOf(tab.url) !== expected.site) {
+      throw new Error('The tab navigated to another page while waiting for approval, so the script did not run.');
+    }
+    return;
+  }
+  if (expected.url && (tab.url || '') !== expected.url) {
+    throw new Error('The tab navigated to another page while waiting for approval, so the script did not run.');
+  }
+}
+
+async function requirePageAccess() {
+  if (!(await browser.permissions.contains(PAGE_ACCESS))) {
+    throw new Error('Reading pages is off. The user can turn on "Read pages" in the 2ManyTabs MCP extension popup.');
+  }
+}
+
+async function requireRunScripts() {
+  await requirePageAccess();
+  const { [RUN_SCRIPTS_KEY]: allowed } = await browser.storage.local.get(RUN_SCRIPTS_KEY);
+  if (allowed !== true) {
+    throw new Error('Running scripts is off. The user can turn on "Run scripts" in the 2ManyTabs MCP extension popup.');
+  }
+}
+
 function hasTabGroups() {
   return typeof browser !== 'undefined' && !!browser.tabGroups;
 }
@@ -22,6 +60,7 @@ export async function queryTabs() {
     audible:  t.audible,
     status:   t.status,
     lastAccessed: t.lastAccessed,
+    incognito: t.incognito,
   }));
 }
 
@@ -41,7 +80,7 @@ export async function openTabs(urls) {
   if (!Array.isArray(urls) || urls.length === 0) return { opened: 0 };
 
   const createPromises = urls.map(url => {
-    const finalUrl = /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+    const finalUrl = normalizeTabUrl(url);
     return browser.tabs.create({ url: finalUrl, active: false });
   });
 
@@ -196,7 +235,7 @@ export async function updateTab(tabId, url, pinned, muted) {
 
   const updateObj = {};
   if (url !== undefined) {
-    updateObj.url = /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+    updateObj.url = normalizeTabUrl(url);
   }
   if (pinned !== undefined) updateObj.pinned = pinned;
   if (muted !== undefined) updateObj.muted = muted;
@@ -210,14 +249,15 @@ export async function getTabText(tabId) {
     throw new Error('Provide a numeric tab ID.');
   }
 
+  await requirePageAccess();
+
   const tab = await browser.tabs.get(tabId);
   if (!tab) {
     throw new Error(`Tab with ID ${tabId} not found.`);
   }
 
   const url = tab.url || '';
-  if (url.startsWith('chrome://') || url.startsWith('chrome-extension://') ||
-      url.startsWith('edge://') || url.startsWith('moz-extension://') || url.startsWith('about:')) {
+  if (RESTRICTED_URL.test(url)) {
     throw new Error('Scripting is not permitted on restricted system URLs.');
   }
 
@@ -237,7 +277,7 @@ export async function getTabText(tabId) {
   return { text: results[0].result || '' };
 }
 
-export async function executeScript(tabId, script, world = 'ISOLATED') {
+export async function scriptTarget(tabId, script) {
   if (typeof tabId !== 'number') {
     throw new Error('Provide a numeric tab ID.');
   }
@@ -246,16 +286,24 @@ export async function executeScript(tabId, script, world = 'ISOLATED') {
     throw new Error('Provide a non-empty script string to execute.');
   }
 
+  await requireRunScripts();
+
   const tab = await browser.tabs.get(tabId);
   if (!tab) {
     throw new Error(`Tab with ID ${tabId} not found.`);
   }
 
   const url = tab.url || '';
-  if (url.startsWith('chrome://') || url.startsWith('chrome-extension://') ||
-      url.startsWith('edge://') || url.startsWith('moz-extension://') || url.startsWith('about:')) {
+  if (RESTRICTED_URL.test(url)) {
     throw new Error('Scripting is not permitted on restricted system URLs.');
   }
+
+  return tab;
+}
+
+export async function executeScript(tabId, script, world = 'ISOLATED', expected = null) {
+  const tab = await scriptTarget(tabId, script);
+  assertApprovedTarget(tab, expected);
 
   if (!browser.scripting) {
     throw new Error('Scripting is not supported in this browser.');
@@ -266,18 +314,28 @@ export async function executeScript(tabId, script, world = 'ISOLATED') {
   const results = await browser.scripting.executeScript({
     target: { tabId },
     world: targetWorld,
-    func: async (code) => {
+    func: async (code, target) => {
       try {
+        if (target?.site) {
+          if (location.origin !== target.site) {
+            return { success: false, error: 'The tab navigated to another site before the script could run.' };
+          }
+        } else if (target?.url) {
+          if (location.href !== target.url) {
+            return { success: false, error: 'The tab URL changed before the script could run.' };
+          }
+        }
         let fn;
         try {
-          fn = new Function(`return (async () => (${code}))()`);
+          fn = new Function(`return (async () => (\n${code}\n))()`);
         } catch {
-          fn = new Function(`return (async () => { ${code} })()`);
+          fn = new Function(`return (async () => {\n${code}\n})()`);
         }
         const val = await fn();
+        const json = val === undefined ? undefined : JSON.stringify(val);
         return {
           success: true,
-          result: val !== undefined ? JSON.parse(JSON.stringify(val)) : null,
+          result: json === undefined ? null : JSON.parse(json),
         };
       } catch (err) {
         return {
@@ -286,7 +344,7 @@ export async function executeScript(tabId, script, world = 'ISOLATED') {
         };
       }
     },
-    args: [script],
+    args: [script, expected],
   });
 
   if (!results || results.length === 0) {
@@ -294,4 +352,52 @@ export async function executeScript(tabId, script, world = 'ISOLATED') {
   }
 
   return results[0].result;
+}
+
+const SETTLE =
+  '.then((value) => { try { const json = value === undefined ? undefined : JSON.stringify(value); ' +
+  'return { success: true, result: json === undefined ? null : JSON.parse(json) }; } ' +
+  'catch (err) { return { success: false, error: String(err) }; } }, ' +
+  '(err) => ({ success: false, error: String((err && (err.stack || err.message)) || err) }))';
+
+export function requireUserScripts() {
+  if (!userScriptsAvailable()) {
+    throw new Error('The browser is not letting 2ManyTabs MCP run scripts. Running scripts requires Chrome 135 or newer; ' +
+      'the user can turn on "Allow User Scripts" on the extension\'s details page (or Developer mode in Chrome 135-137).');
+  }
+}
+
+export async function executeUserScript(tabId, script, world = 'ISOLATED', expected = null) {
+  const tab = await scriptTarget(tabId, script);
+  assertApprovedTarget(tab, expected);
+  requireUserScripts();
+
+  const guard = expected?.site
+    ? `if (location.origin !== ${JSON.stringify(expected.site)}) throw new Error('The tab navigated to another site before the script could run.');\n`
+    : expected?.url
+      ? `if (location.href !== ${JSON.stringify(expected.url)}) throw new Error('The tab URL changed before the script could run.');\n`
+      : '';
+
+  const run = async (code) => {
+    try {
+      const results = await browser.userScripts.execute({
+        target: { tabId },
+        world: world === 'MAIN' ? 'MAIN' : 'USER_SCRIPT',
+        injectImmediately: true,
+        js: [{ code }],
+      });
+      return results?.[0];
+    } catch (err) {
+      return { error: err.message };
+    }
+  };
+
+  let ran = await run(`(async () => {\n${guard}return (\n${script}\n);\n})()${SETTLE}`);
+  const shouldRetry = !ran || (ran.error ? /SyntaxError/i.test(ran.error) : ran.result == null);
+  if (shouldRetry) {
+    ran = await run(`(async () => {\n${guard}${script}\n})()${SETTLE}`);
+  }
+
+  if (ran?.error) return { success: false, error: ran.error };
+  return ran?.result ?? { success: false, error: 'No execution result returned from browser.' };
 }

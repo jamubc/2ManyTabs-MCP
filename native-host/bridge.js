@@ -1,9 +1,11 @@
 import http                         from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
+import { loadPairingCode, challenge, authenticate, PROTOCOL } from './lib/auth.js';
 
 const WS_PORT         = Number(process.env.MANYTABS_BRIDGE_PORT) || 9876;
 const PEER_PATH       = '/peer';
 const CALL_TIMEOUT_MS = 10_000;
+const SCRIPT_TIMEOUT_MS = 130_000;
 const ROUTE_GRACE_MS  = 3_500;
 
 const ALLOWED_EXTENSION_ORIGIN_PREFIXES = ['chrome-extension://', 'moz-extension://'];
@@ -12,16 +14,17 @@ const EXT_NOT_CONNECTED_MSG =
   'Browser extension is not connected. Load the 2ManyTabs MCP extension in Chrome or Firefox ' +
   'and confirm its popup shows "Connected".';
 
-const CHROME_NO_SCRIPTING_MSG =
-  'Sorry, scripting is not available in Chrome: its extension rules block running script text. ' +
-  'Open the page in Firefox and use its firefox: tab id instead.';
+const OWNER_UNPAIRED_MSG =
+  `Another 2ManyTabs MCP host owns port ${WS_PORT} and the two could not pair: it is most likely an older version, ` +
+  'or uses a different pairing code. Update 2manytabs-mcp-host in every MCP client to the same version and restart them.';
 
-const PNA_HEADERS = {
-  'Access-Control-Allow-Origin':          '*',
-  'Access-Control-Allow-Private-Network': 'true',
-  'Access-Control-Allow-Headers':         'content-type',
-  'Access-Control-Allow-Methods':         'GET, OPTIONS',
-};
+const EXT_OLDER_MSG =
+  'The 2ManyTabs MCP extension is older than this host, so the two cannot talk. Update the extension, ' +
+  'or restart the browser to apply an update it has already downloaded.';
+
+const HOST_OLDER_MSG =
+  'The 2ManyTabs MCP extension is newer than this host, so the two cannot talk. Update 2manytabs-mcp-host ' +
+  'in every MCP client to the version shown for the extension on its browser extensions page, and restart them.';
 
 let role            = 'starting';
 let bindInProgress  = false;
@@ -33,7 +36,12 @@ const inflight         = new Map();
 const tabClientIndex   = new Map();
 const groupClientIndex = new Map();
 
+let pairingCode     = null;
+let extensionProtocol = null;
+
 let peerSocket      = null;
+let peerReady       = false;
+let ownerUnpaired   = false;
 let proxyId         = 0;
 const proxyPending  = new Map();
 
@@ -44,6 +52,7 @@ function log(msg) {
 }
 
 export function startBridge() {
+  pairingCode = loadPairingCode();
   attemptBind();
 }
 
@@ -51,20 +60,15 @@ function attemptBind() {
   if (bindInProgress || role === 'owner') return;
   bindInProgress = true;
 
-  const httpServer = http.createServer((req, res) => {
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204, PNA_HEADERS);
-      res.end();
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('2ManyTabs MCP host running\n');
+  const httpServer = http.createServer((_req, res) => {
+    res.writeHead(426, { 'Content-Type': 'text/plain' });
+    res.end('Upgrade Required\n');
   });
 
   httpServer.on('error', (err) => {
     bindInProgress = false;
     if (err.code === 'EADDRINUSE') {
-      log(`Port ${WS_PORT} already owned by another host — joining as a follower.`);
+      if (!ownerUnpaired) log(`Port ${WS_PORT} already owned by another host; joining as a follower.`);
       becomeFollower();
     } else {
       log(`HTTP server error: ${err.message}`);
@@ -73,14 +77,11 @@ function attemptBind() {
 
   const wss = new WebSocketServer({ server: httpServer });
 
-  wss.on('headers', (headers) => {
-    headers.push('Access-Control-Allow-Origin: *');
-    headers.push('Access-Control-Allow-Private-Network: true');
-  });
   wss.on('error', (err) => { if (err.code !== 'EADDRINUSE') log(`WebSocket error: ${err.message}`); });
 
   wss.on('connection', (socket, req) => {
     const origin = req.headers.origin || '';
+    pairingCode = loadPairingCode();
 
     if (req.url === PEER_PATH) {
       if (origin) {
@@ -88,14 +89,17 @@ function attemptBind() {
         socket.close(4003, 'Forbidden origin');
         return;
       }
-      handlePeerConnection(socket);
+      challenge(socket, pairingCode, () => handlePeerConnection(socket));
     } else {
       if (!ALLOWED_EXTENSION_ORIGIN_PREFIXES.some(prefix => origin.startsWith(prefix))) {
         log(`Rejected extension connection from unauthorized origin: ${origin}`);
         socket.close(4003, 'Unauthorized origin');
         return;
       }
-      handleExtensionConnection(socket, req);
+      challenge(socket, pairingCode, () => handleExtensionConnection(socket, req), (theirs) => {
+        extensionProtocol = theirs;
+        log(`Extension speaks bridge protocol ${theirs}, this host ${PROTOCOL}: ${theirs < PROTOCOL ? 'update the extension' : 'update the host'}.`);
+      });
     }
   });
 
@@ -138,6 +142,7 @@ function handleExtensionConnection(socket, req) {
     connectedAt: Date.now(),
   };
 
+  extensionProtocol = null;
   extensionClients.set(clientId, client);
   log(`Extension connected: ${name} (${browser}) [${clientId}]. Total active: ${extensionClients.size}`);
   flushReady();
@@ -202,6 +207,10 @@ function handlePeerConnection(socket) {
   socket.on('error', () => { });
 }
 
+function timeoutFor(action) {
+  return action === 'execute_script' ? SCRIPT_TIMEOUT_MS : CALL_TIMEOUT_MS;
+}
+
 function deliver(client, action, params = {}, agent = 0) {
   return new Promise((resolve, reject) => {
     if (!client?.socket || client.socket.readyState !== WebSocket.OPEN) {
@@ -210,8 +219,8 @@ function deliver(client, action, params = {}, agent = 0) {
     const id = ++wireId;
     const timer = setTimeout(() => {
       inflight.delete(id);
-      reject(new Error('Timed out waiting for browser extension response (10s).'));
-    }, CALL_TIMEOUT_MS);
+      reject(new Error(`Timed out waiting for browser extension response (${timeoutFor(action) / 1000}s).`));
+    }, timeoutFor(action));
     inflight.set(id, { socket: client.socket, resolve, reject, timer });
     client.socket.send(JSON.stringify({ id, action, ...params }));
     broadcastActivity(client.id, action, agent);
@@ -378,15 +387,12 @@ async function routeCall(action, params = {}, agent = 0) {
 
   if (params.tab_id !== undefined) {
     const { client, cleanId } = resolveTarget(params.tab_id, params.browser, tabClientIndex);
-    if (action === 'execute_script' && client.browser === 'chrome') {
-      throw new Error(CHROME_NO_SCRIPTING_MSG);
-    }
     return sendToClient(client, action, withoutBrowser(params, { tab_id: cleanId }));
   }
 
   if (params.browser) {
     const match = clients.find(c => c.browser === params.browser.toLowerCase() || c.id === params.browser);
-    if (!match) throw new Error(`No connected browser matches "${params.browser}".`);
+    if (!match) throw new Error(`No connected browser matches "${params.browser}". Connected: ${clients.map((c) => c.browser).join(', ')}.`);
     return sendToClient(match, action, withoutBrowser(params));
   }
 
@@ -400,6 +406,7 @@ function becomeFollower() {
 }
 
 function connectPeer() {
+  pairingCode = loadPairingCode();
   let socket;
   try {
     socket = new WebSocket(`ws://127.0.0.1:${WS_PORT}${PEER_PATH}`);
@@ -408,15 +415,20 @@ function connectPeer() {
     return;
   }
   peerSocket = socket;
+  peerReady = false;
 
-  socket.on('open', () => {
+  authenticate(socket, pairingCode, onOwnerMessage).then(() => {
+    peerReady = true;
+    ownerUnpaired = false;
     log('Bridge FOLLOWER connected to owner');
     flushReady();
+  }, (err) => {
+    const first = !ownerUnpaired;
+    ownerUnpaired = true;
+    if (first) log(`Owner rejected: ${err.message}`);
   });
 
-  socket.on('message', (raw) => {
-    let msg;
-    try { msg = JSON.parse(raw); } catch { return; }
+  function onOwnerMessage(msg) {
     if (msg.type !== 'reply') return;
     const p = proxyPending.get(msg.peerReqId);
     if (!p) return;
@@ -424,10 +436,13 @@ function connectPeer() {
     proxyPending.delete(msg.peerReqId);
     if (msg.error) p.reject(new Error(msg.error));
     else           p.resolve(msg.result);
-  });
+  }
 
   socket.on('close', () => {
-    if (peerSocket === socket) peerSocket = null;
+    if (peerSocket === socket) {
+      peerSocket = null;
+      peerReady = false;
+    }
     failProxyPending();
     scheduleReElection();
   });
@@ -435,7 +450,7 @@ function connectPeer() {
 }
 
 function scheduleReElection() {
-  const delay = 200 + Math.floor(Math.random() * 300);
+  const delay = ownerUnpaired ? 5_000 : 200 + Math.floor(Math.random() * 300);
   setTimeout(() => {
     if (role === 'follower' && (!peerSocket || peerSocket.readyState !== WebSocket.OPEN)) {
       attemptBind();
@@ -444,15 +459,15 @@ function scheduleReElection() {
 }
 
 function followerCall(action, params) {
-  if (!peerSocket || peerSocket.readyState !== WebSocket.OPEN) {
+  if (!peerReady || peerSocket.readyState !== WebSocket.OPEN) {
     return Promise.reject(new Error(EXT_NOT_CONNECTED_MSG));
   }
   const peerReqId = ++proxyId;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       proxyPending.delete(peerReqId);
-      reject(new Error('Timed out waiting for browser extension response (10s).'));
-    }, CALL_TIMEOUT_MS);
+      reject(new Error(`Timed out waiting for browser extension response (${timeoutFor(action) / 1000}s).`));
+    }, timeoutFor(action));
     proxyPending.set(peerReqId, { resolve, reject, timer });
     peerSocket.send(JSON.stringify({ type: 'call', peerReqId, action, params }));
   });
@@ -473,13 +488,19 @@ function hasRoute() {
     }
     return false;
   }
-  if (role === 'follower') return !!peerSocket && peerSocket.readyState === WebSocket.OPEN;
+  if (role === 'follower') return peerReady && peerSocket.readyState === WebSocket.OPEN;
   return false;
 }
 
 function flushReady() {
   if (!hasRoute()) return;
   while (readyWaiters.length) readyWaiters.shift()();
+}
+
+function notConnectedMessage() {
+  if (role === 'follower' && ownerUnpaired) return OWNER_UNPAIRED_MSG;
+  if (role === 'owner' && extensionProtocol !== null) return extensionProtocol < PROTOCOL ? EXT_OLDER_MSG : HOST_OLDER_MSG;
+  return EXT_NOT_CONNECTED_MSG;
 }
 
 function waitForRoute() {
@@ -494,7 +515,7 @@ function waitForRoute() {
     const timer = setTimeout(() => {
       const i = readyWaiters.indexOf(onReady);
       if (i >= 0) readyWaiters.splice(i, 1);
-      reject(new Error(EXT_NOT_CONNECTED_MSG));
+      reject(new Error(notConnectedMessage()));
     }, ROUTE_GRACE_MS);
     readyWaiters.push(onReady);
   });
@@ -519,6 +540,6 @@ export function bridgeStatus() {
     extension_connected: clients.length > 0,
     clients: clients.map(c => ({ id: c.id, browser: c.browser, name: c.name })),
     followers: peerClients.size,
-    owner_reachable: role === 'follower' ? (!!peerSocket && peerSocket.readyState === WebSocket.OPEN) : undefined,
+    owner_reachable: role === 'follower' ? hasRoute() : undefined,
   };
 }

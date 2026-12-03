@@ -27,11 +27,20 @@ export function domainOf(tab) {
     throw new Error('tab.url is missing or null');
   }
   const u = new URL(tab.url);
-  if (u.protocol === 'chrome:' || u.protocol === 'chrome-extension:' ||
+  if (u.protocol === 'chrome:' || u.protocol === 'chrome-extension:' || u.protocol === 'edge:' ||
       u.protocol === 'moz-extension:' || u.protocol === 'about:') {
     return `${u.protocol}//${u.hostname || u.pathname.split('/')[0] || ''}`.replace(/\/$/, '');
   }
   return u.hostname || '(local)';
+}
+
+export function safeDomainOf(tab) {
+  if (!tab?.url) return '(no url)';
+  try {
+    return domainOf(tab);
+  } catch {
+    return '(no url)';
+  }
 }
 
 export function matchesQuery(tab, q) {
@@ -40,11 +49,11 @@ export function matchesQuery(tab, q) {
          (tab.url ?? '').toLowerCase().includes(needle);
 }
 
-export function findDuplicateIds(tabs) {
+export function findDuplicates(tabs) {
   const seen = new Set();
   const dupes = [];
   for (const t of tabs) {
-    if (seen.has(t.url)) dupes.push(t.id);
+    if (seen.has(t.url)) dupes.push(t);
     else seen.add(t.url);
   }
   return dupes;
@@ -78,16 +87,43 @@ export function selectCloseTargets(all, { tab_ids, match, duplicates, include_pi
   if (modes.length > 1) throw new Error(`Use only one selection mode at a time (got: ${modes.join(', ')}).`);
 
   if (tab_ids?.length) {
-    const byId = new Map(all.map((t) => [t.id, t]));
-    const byComposite = new Map(all.map((t) => [`${t.browser}:${t.id}`, t]));
     const targets = [];
+    const seen = new Set();
     let missing = 0;
     for (const rawId of tab_ids) {
-      const found = typeof rawId === 'string' && rawId.includes(':')
-        ? byComposite.get(rawId.toLowerCase())
-        : byId.get(Number(rawId));
-      if (found) targets.push(found);
-      else missing++;
+      let matches;
+      if (typeof rawId === 'string' && rawId.includes(':')) {
+        const at = rawId.lastIndexOf(':');
+        const prefix = rawId.slice(0, at);
+        const prefixLower = prefix.toLowerCase();
+        const numId = Number(rawId.slice(at + 1));
+        matches = all.filter((t) =>
+          t.id === numId &&
+          (t.browserInstance === prefix || (t.browser || '').toLowerCase() === prefixLower)
+        );
+        if (matches.length > 1) {
+          const hint = matches.map((t) => `"${t.browserInstance ?? t.browser}:${t.id}"`).join(' or ');
+          throw new Error(`Tab ${rawId} is ambiguous across ${matches.length} instances; use ${hint}.`);
+        }
+      } else {
+        const numId = Number(rawId);
+        matches = all.filter((t) => t.id === numId);
+        if (matches.length > 1) {
+          const browsers = new Set(matches.map((t) => t.browser));
+          const hint = matches
+            .map((t) => `"${browsers.size < matches.length && t.browserInstance ? t.browserInstance : (t.browser ?? t.browserInstance)}:${t.id}"`)
+            .join(' or ');
+          throw new Error(`Tab id ${numId} exists in more than one browser; use ${hint}.`);
+        }
+      }
+      if (matches.length === 1) {
+        if (!seen.has(matches[0])) {
+          seen.add(matches[0]);
+          targets.push(matches[0]);
+        }
+      } else {
+        missing++;
+      }
     }
     let reason = `${targets.length} tab(s) by id`;
     if (missing) reason += ` (${missing} id(s) no longer exist, skipped)`;
@@ -96,8 +132,7 @@ export function selectCloseTargets(all, { tab_ids, match, duplicates, include_pi
 
   let picked, reason;
   if (duplicates) {
-    const dupIds = new Set(findDuplicateIds(all));
-    picked = all.filter((t) => dupIds.has(t.id));
+    picked = findDuplicates(all);
     reason = 'duplicate tabs';
   } else {
     picked = all.filter((t) => matchesQuery(t, match));
@@ -111,7 +146,7 @@ export function selectCloseTargets(all, { tab_ids, match, duplicates, include_pi
 export function domainHistogram(tabs, limit = 15) {
   const counts = {};
   for (const t of tabs) {
-    const d = domainOf(t);
+    const d = safeDomainOf(t);
     counts[d] = (counts[d] ?? 0) + 1;
   }
   return Object.entries(counts)
@@ -123,7 +158,7 @@ export function domainHistogram(tabs, limit = 15) {
 export function groupByDomain(tabs) {
   const groups = {};
   for (const t of tabs) {
-    const d = domainOf(t);
+    const d = safeDomainOf(t);
     (groups[d] ??= []).push(t);
   }
   return Object.fromEntries(

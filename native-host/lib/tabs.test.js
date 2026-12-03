@@ -2,8 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   domainOf,
+  safeDomainOf,
   matchesQuery,
-  findDuplicateIds,
+  findDuplicates,
   domainHistogram,
   groupByDomain,
   groupByWindow,
@@ -51,6 +52,33 @@ describe('selectCloseTargets', () => {
     const r = selectCloseTargets(all, { tab_ids: ['firefox:1', 99] });
     assert.deepEqual(r.targets.map((t) => t.id), [1]);
     assert.match(r.reason, /1 id\(s\) no longer exist/);
+  });
+
+  it('does not collide duplicate tab ids across browsers', () => {
+    const multi = [
+      { id: 10, browser: 'chrome', browserInstance: 'chrome_1', url: 'https://dup.test/', title: 'Dup 1' },
+      { id: 20, browser: 'chrome', browserInstance: 'chrome_1', url: 'https://dup.test/', title: 'Dup 2' },
+      { id: 20, browser: 'firefox', browserInstance: 'ff_1', url: 'https://unique.test/', title: 'Keep me' },
+    ];
+    assert.deepEqual(findDuplicates(multi).map((t) => `${t.browser}:${t.id}`), ['chrome:20']);
+    const r = selectCloseTargets(multi, { duplicates: true });
+    assert.deepEqual(r.targets.map((t) => `${t.browser}:${t.id}`), ['chrome:20']);
+  });
+
+  it('refuses ambiguous bare tab ids across browsers and accepts browserInstance prefixes', () => {
+    const multi = [
+      { id: 12, browser: 'chrome', browserInstance: 'chrome_a', url: 'https://a.test/', title: 'A' },
+      { id: 12, browser: 'firefox', browserInstance: 'ff_b', url: 'https://b.test/', title: 'B' },
+    ];
+    assert.throws(() => selectCloseTargets(multi, { tab_ids: [12] }), /more than one browser/);
+    const byInst = selectCloseTargets(multi, { tab_ids: ['chrome_a:12'] });
+    assert.deepEqual(byInst.targets.map((t) => t.browserInstance), ['chrome_a']);
+
+    const twoChrome = [
+      { id: 12, browser: 'chrome', browserInstance: 'chrome_a', url: 'https://a.test/', title: 'A' },
+      { id: 12, browser: 'chrome', browserInstance: 'chrome_b', url: 'https://b.test/', title: 'B' },
+    ];
+    assert.throws(() => selectCloseTargets(twoChrome, { tab_ids: ['chrome:12'] }), /ambiguous across 2 instances/);
   });
 });
 
@@ -119,6 +147,15 @@ describe('domainOf', () => {
   it('does not strip www from domain', () => {
     assert.equal(domainOf({ url: 'https://www.google.com/' }), 'www.google.com');
   });
+
+  it('handles edge:// URLs and safeDomainOf survives empty or invalid URLs', () => {
+    assert.equal(domainOf({ url: 'edge://extensions' }), 'edge://extensions');
+    assert.equal(safeDomainOf({ url: '' }), '(no url)');
+    assert.equal(safeDomainOf({ url: null }), '(no url)');
+    assert.equal(safeDomainOf({ url: 'not-a-url' }), '(no url)');
+    assert.equal(safeDomainOf({ url: 'about:blank' }), 'about://blank');
+    assert.equal(safeDomainOf({ url: 'file:///tmp/a.pdf' }), '(local)');
+  });
 });
 
 describe('matchesQuery', () => {
@@ -158,9 +195,9 @@ describe('matchesQuery', () => {
   });
 });
 
-describe('findDuplicateIds', () => {
+describe('findDuplicates', () => {
   it('returns empty array for empty input', () => {
-    assert.deepEqual(findDuplicateIds([]), []);
+    assert.deepEqual(findDuplicates([]), []);
   });
 
   it('returns empty array when no duplicates', () => {
@@ -168,24 +205,24 @@ describe('findDuplicateIds', () => {
       { id: 1, url: 'https://a.com' },
       { id: 2, url: 'https://b.com' },
     ];
-    assert.deepEqual(findDuplicateIds(tabs), []);
+    assert.deepEqual(findDuplicates(tabs), []);
   });
 
-  it('returns id of second occurrence, not first', () => {
+  it('returns second occurrence tab object, not first', () => {
     const tabs = [
       { id: 1, url: 'https://a.com' },
       { id: 2, url: 'https://a.com' },
     ];
-    assert.deepEqual(findDuplicateIds(tabs), [2]);
+    assert.deepEqual(findDuplicates(tabs), [{ id: 2, url: 'https://a.com' }]);
   });
 
-  it('returns ids of all subsequent occurrences', () => {
+  it('returns all subsequent duplicate occurrences', () => {
     const tabs = [
       { id: 1, url: 'https://a.com' },
       { id: 2, url: 'https://a.com' },
       { id: 3, url: 'https://a.com' },
     ];
-    assert.deepEqual(findDuplicateIds(tabs), [2, 3]);
+    assert.deepEqual(findDuplicates(tabs).map((t) => t.id), [2, 3]);
   });
 
   it('handles multiple distinct URLs with duplicates', () => {
@@ -195,11 +232,11 @@ describe('findDuplicateIds', () => {
       { id: 3, url: 'https://a.com' },
       { id: 4, url: 'https://b.com' },
     ];
-    assert.deepEqual(findDuplicateIds(tabs), [3, 4]);
+    assert.deepEqual(findDuplicates(tabs).map((t) => t.id), [3, 4]);
   });
 
   it('handles single tab', () => {
-    assert.deepEqual(findDuplicateIds([{ id: 1, url: 'https://a.com' }]), []);
+    assert.deepEqual(findDuplicates([{ id: 1, url: 'https://a.com' }]), []);
   });
 });
 

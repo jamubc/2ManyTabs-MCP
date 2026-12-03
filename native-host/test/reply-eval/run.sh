@@ -12,8 +12,9 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOST="$(cd "$HERE/../.." && pwd)/host.js"
 RECORD=$1; OUT=$2; L=$3; P=$4
 mkdir -p "$OUT/snaps-$L"
+export MANYTABS_PAIRING_FILE="$OUT/pairing-$L"
 cat > "$OUT/cfg-$L.json" <<J
-{"mcpServers":{"2manytabs-mcp":{"type":"stdio","command":"node","args":["$HOST"],"env":{"MANYTABS_BRIDGE_PORT":"$P","MANYTABS_SNAPSHOT_DIR":"$OUT/snaps-$L"}}}}
+{"mcpServers":{"2manytabs-mcp":{"type":"stdio","command":"node","args":["$HOST"],"env":{"MANYTABS_BRIDGE_PORT":"$P","MANYTABS_SNAPSHOT_DIR":"$OUT/snaps-$L","MANYTABS_PAIRING_FILE":"$MANYTABS_PAIRING_FILE"}}}}
 J
 node "$HERE/fake-browser.mjs" "$P" "$RECORD" "$OUT/log-$L.jsonl" & FPID=$!
 trap 'kill $FPID 2>/dev/null' EXIT

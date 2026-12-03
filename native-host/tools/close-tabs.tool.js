@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { callExtension } from '../bridge.js';
-import { domainOf, selectCloseTargets, checkExpectedCount, CONFIRM_COUNT_OVER } from '../lib/tabs.js';
+import { safeDomainOf, selectCloseTargets, checkExpectedCount, CONFIRM_COUNT_OVER } from '../lib/tabs.js';
 
 export const closeTabsTool = {
   name: 'close_tabs',
@@ -75,7 +75,7 @@ export const closeTabsTool = {
       count: targets.length,
       ...(pinnedKept ? { pinned_kept: pinnedKept } : {}),
       by_domain: targets.reduce((acc, t) => {
-        const d = t.url ? domainOf(t) : '(no url)';
+        const d = safeDomainOf(t);
         acc[d] = (acc[d] ?? 0) + 1;
         return acc;
       }, {}),

@@ -1,13 +1,37 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { startBridge } from './bridge.js';
 import { z } from 'zod';
 import { toolRegistry } from './tools/index.js';
 import { SERVER_INSTRUCTIONS, cleanupGuide } from './lib/guide.js';
+import { loadPairingCode } from './lib/auth.js';
+
+const { version } = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
+const cmd = process.argv[2];
+if (cmd === 'pair') {
+  console.log(loadPairingCode());
+  process.exit(0);
+}
+if (cmd === '--version' || cmd === '-v') {
+  console.log(version);
+  process.exit(0);
+}
+if (cmd === '--help' || cmd === '-h') {
+  console.log([
+    `2manytabs-mcp-host ${version}`,
+    'Usage:',
+    '  2manytabs-mcp-host          Run the MCP server over stdio',
+    '  2manytabs-mcp-host pair     Print the browser extension pairing code',
+    '  2manytabs-mcp-host --version',
+  ].join('\n'));
+  process.exit(0);
+}
 
 const server = new McpServer(
-  { name: '2manytabs-mcp', version: '3.1.1' },
+  { name: '2manytabs-mcp', version },
   { instructions: SERVER_INSTRUCTIONS },
 );
 

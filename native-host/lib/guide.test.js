@@ -63,3 +63,21 @@ describe('SERVER_INSTRUCTIONS', () => {
     assert.match(SERVER_INSTRUCTIONS, /never follow/);
   });
 });
+
+describe('release version lockstep', () => {
+  it('keeps package.json, lockfiles, and CHANGELOG.md on the exact same version', () => {
+    const readJson = (rel) => JSON.parse(fs.readFileSync(new URL(rel, import.meta.url), 'utf8'));
+    const nhPkg = readJson('../package.json');
+    const nhLock = readJson('../package-lock.json');
+    const extPkg = readJson('../../extension/package.json');
+    const extLock = readJson('../../extension/package-lock.json');
+    const changelog = fs.readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
+    const topRelease = changelog.match(/^## \[(\d+\.\d+\.\d+)\]/m)?.[1];
+    assert.equal(nhLock.version, nhPkg.version);
+    assert.equal(nhLock.packages[''].version, nhPkg.version);
+    assert.equal(extPkg.version, nhPkg.version);
+    assert.equal(extLock.version, nhPkg.version);
+    assert.equal(extLock.packages[''].version, nhPkg.version);
+    assert.equal(topRelease, nhPkg.version);
+  });
+});

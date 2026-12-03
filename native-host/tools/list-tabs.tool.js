@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { callExtension } from '../bridge.js';
 import {
-  matchesQuery, findDuplicateIds, domainHistogram,
+  matchesQuery, findDuplicates, domainHistogram,
   MAX_TAB_LIST,
 } from '../lib/tabs.js';
 import { formatTabData } from './present.js';
@@ -50,8 +50,7 @@ export const listTabsTool = {
     let tabs = all;
     if (query) tabs = tabs.filter((t) => matchesQuery(t, query));
     if (duplicates_only) {
-      const dupIds = new Set(findDuplicateIds(tabs));
-      tabs = tabs.filter((t) => dupIds.has(t.id));
+      tabs = findDuplicates(tabs);
     }
 
     const matched = tabs.length;
@@ -61,7 +60,7 @@ export const listTabsTool = {
 
     const histogram = domainHistogram(tabs);
     const windows = new Set(tabs.map((t) => t.browser ? `${t.browser}:${t.windowId}` : t.windowId)).size;
-    const dupCount = findDuplicateIds(tabs).length;
+    const dupCount = findDuplicates(tabs).length;
 
     return formatTabData({
       tabs,

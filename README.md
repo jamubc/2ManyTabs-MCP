@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://github.com/jamubc/2ManyTabs-MCP">
-    <img alt="2ManyTabs MCP" width="240" src="docs/logo.png">
+    <img alt="2ManyTabs MCP" width="240" src="https://raw.githubusercontent.com/jamubc/2ManyTabs-MCP/main/docs/logo.png">
   </a>
 </div>
 
@@ -14,10 +14,10 @@ Once it's installed, tell your AI **"I have too many tabs open, help me clean up
 
 ### 1. Add the MCP server
 
-One command, with Node.js 18 or newer installed. In Claude Code:
+One command, with Node.js 20 or newer installed. In Claude Code:
 
 ```shell
-claude mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host
+claude mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host@4.0.0
 ```
 
 Using another client? Open yours:
@@ -26,7 +26,7 @@ Using another client? Open yours:
 <summary><picture><img alt="Antigravity CLI" src="https://img.shields.io/badge/Antigravity%20CLI-4285F4?logo=google&logoColor=white" height="22"></picture></summary>
 
 ```shell
-agy mcp add 2manytabs-mcp npx -y 2manytabs-mcp-host
+agy mcp add 2manytabs-mcp npx -y 2manytabs-mcp-host@4.0.0
 ```
 </details>
 
@@ -34,7 +34,7 @@ agy mcp add 2manytabs-mcp npx -y 2manytabs-mcp-host
 <summary><picture><img alt="Codex" src="https://img.shields.io/badge/Codex-10A37F" height="22"></picture></summary>
 
 ```shell
-codex mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host
+codex mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host@4.0.0
 ```
 </details>
 
@@ -42,7 +42,7 @@ codex mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host
 <summary><picture><img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-007ACC" height="22"></picture> <picture><img alt="GitHub Copilot" src="https://img.shields.io/badge/GitHub%20Copilot-000000?logo=githubcopilot&logoColor=white" height="22"></picture></summary>
 
 ```shell
-code --add-mcp '{"name":"2manytabs-mcp","command":"npx","args":["-y","2manytabs-mcp-host"]}'
+code --add-mcp '{"name":"2manytabs-mcp","command":"npx","args":["-y","2manytabs-mcp-host@4.0.0"]}'
 ```
 
 This adds it to your user profile.
@@ -52,14 +52,14 @@ This adds it to your user profile.
 <summary><picture><img alt="Hermes Agent" src="https://img.shields.io/badge/Hermes%20Agent-6B4FBB" height="22"></picture></summary>
 
 ```shell
-hermes mcp add 2manytabs-mcp --command npx --args -y 2manytabs-mcp-host
+hermes mcp add 2manytabs-mcp --command npx --args -y 2manytabs-mcp-host@4.0.0
 ```
 </details>
 
 <details>
 <summary><picture><img alt="OpenClaw" src="https://img.shields.io/badge/OpenClaw-E5484D" height="22"></picture></summary>
 
-Open **Settings → MCP**, choose **Add server**, pick **Stdio**, and enter the command `npx` with the arguments `-y 2manytabs-mcp-host`.
+Open **Settings → MCP**, choose **Add server**, pick **Stdio**, and enter the command `npx` with the arguments `-y 2manytabs-mcp-host@4.0.0`.
 </details>
 
 <details>
@@ -72,7 +72,7 @@ Add this to the client's MCP config file, then restart the client:
   "mcpServers": {
     "2manytabs-mcp": {
       "command": "npx",
-      "args": ["-y", "2manytabs-mcp-host"]
+      "args": ["-y", "2manytabs-mcp-host@4.0.0"]
     }
   }
 }
@@ -88,16 +88,28 @@ Add this to the client's MCP config file, then restart the client:
 | Gemini CLI (enterprise) | `~/.gemini/settings.json`, or `.gemini/settings.json` in a project |
 </details>
 
-Any other client that runs MCP servers over stdio works with the command `npx -y 2manytabs-mcp-host`.
+Any other client that runs MCP servers over stdio works with the command `npx -y 2manytabs-mcp-host@4.0.0`.
+
+The commands pin a version so your client never silently runs a newer host than you chose. To upgrade, change the version in every MCP client you use. If the extension and the host are too far apart to work together, the extension popup and your agent say which one to update. A host older than 4.0.0 can't pair, so its tools fail while a newer host is running.
 
 ### 2. Add the browser extension
 
-The extension is not in a browser store yet. Download it from the [latest release](https://github.com/jamubc/2ManyTabs-MCP/releases/latest): the file ending in `-chrome.zip` for Chrome, Brave, Edge and Opera, or `-firefox.zip` for Firefox and LibreWolf.
+Listings in the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons are on the way. Until then, download it from the [latest release](https://github.com/jamubc/2ManyTabs-MCP/releases/latest): the file ending in `-chrome.zip` for Chrome, Brave, Edge and Opera, or `-firefox-full.zip` for Firefox and LibreWolf.
 
 - Chrome and other Chromium browsers: unzip it, open `chrome://extensions`, turn on Developer mode, choose Load unpacked, and select the unzipped folder.
 - Firefox and LibreWolf: open `about:debugging#/runtime/this-firefox`, choose Load Temporary Add-on, and select the zip. Firefox removes temporary add-ons when it closes, so load it again each session.
 
-Want it signed and in the official stores, with no more temporary loads? [Open an issue](https://github.com/jamubc/2ManyTabs-MCP/issues) to ask.
+The Firefox store version (`-firefox.zip`) has everything except `execute_script`, which Mozilla's add-on rules don't allow; `-firefox-full.zip` keeps it.
+
+### 3. Pair them
+
+The extension only takes orders from a host that knows your pairing code, so other programs on your computer can't drive your browser through it. Print the code:
+
+```shell
+npx -y 2manytabs-mcp-host@4.0.0 pair
+```
+
+Open the extension popup, paste the code into **Pairing code** and choose **Save**. The popup shows **Connected** once your AI client is running. You only do this once per browser profile. The code lives in a file only your user account can read, next to the [saved tab records](#cleaning-up-lots-of-tabs) (`pairing-code` instead of `snapshots`); delete that file to make a new code, then pair again.
 
 ## Tools
 
@@ -110,8 +122,8 @@ Tab ids look like `chrome:12` or `firefox:34`, and several browsers can be conne
 | `snapshot_tabs` | Saves a record of every open tab (title, link, window, group, pinned, last used) to a file on your computer |
 | `reopen_tabs` | Reopens tabs from a saved record that are no longer open, with `match` and `dry_run` |
 | `list_tabs` | Lists open tabs across browsers, grouped by domain or window, with `query`, `duplicates_only`, `browser` and `show_urls`; shows up to 1,000 tabs and says when there are more |
-| `execute_script` | Runs JavaScript in a tab (Firefox only), in the `ISOLATED` or `MAIN` world, and returns the result |
-| `get_tab_text` | Returns the body text of a loaded tab |
+| `execute_script` | Runs JavaScript in a tab after you approve it, in the `ISOLATED` or `MAIN` world, and returns the result. Needs **Read pages** and **Run scripts**; see [Compatibility](#compatibility) |
+| `get_tab_text` | Returns the body text of a loaded tab. Needs **Read pages** |
 | `close_tabs` | Closes tabs by `tab_ids`, `match` or `duplicates`, with `dry_run` to preview. Leaves pinned tabs unless asked, and needs `expected_count` to close more than 10 |
 | `open_tabs` | Opens the given `urls`, adding `https://` when no scheme is present |
 | `activate_tab` | Brings a tab to the foreground and focuses its window |
@@ -120,6 +132,11 @@ Tab ids look like `chrome:12` or `firefox:34`, and several browsers can be conne
 | `group_tabs` | Puts tabs into a new or existing tab group with `title` and `color`. Tabs stay in their own windows (one matching group per window) and you're left on the tab you were on |
 | `ungroup_tabs` | Removes tabs from their groups |
 | `update_tab_group` | Changes a group's `title`, `color` or `collapsed` state |
+
+Two switches in the extension popup are off by default:
+
+- **Read pages** lets `get_tab_text` read the text of any page. Turning it on asks your browser to allow access to all sites; turning it off takes that access back.
+- **Run scripts** lets `execute_script` run JavaScript in a page with your logins. Before each script runs, a window shows you the code and the tab: run it once, always on that site, or not at all. It needs Read pages, and turns off again whenever Read pages does, which also forgets the sites you always allowed. In Chrome, also turn on **Allow User Scripts** on the extension's details page (or **Developer mode** in Chrome 135-137); the popup has a link.
 
 ## Usage
 
@@ -133,10 +150,10 @@ Ask your agent in plain words. Some things to try:
 | "How many tabs do I have open, and on which sites?" | A count per site across every connected browser |
 | "Close my duplicate tabs" | Previews the duplicates, then closes them once you agree |
 | "Group my GitHub tabs and call the group Work" | Creates a named tab group |
-| "Summarise the article in my current tab" | Reads the page text and summarises it |
+| "Summarise the article in my current tab" | Reads the page text and summarises it (needs Read pages) |
 | "Find the tab with my flight booking and bring it to the front" | Searches titles and addresses, then switches to it |
 | "Open the docs for React, Vue and Svelte" | Opens each site in a new tab |
-| "Get every image link on this page" (Firefox) | Runs a script in the tab and returns the links |
+| "Get every image link on this page" | Runs a script in the tab once you approve it, and returns the links (needs Read pages and Run scripts) |
 
 ## Cleaning up lots of tabs
 
@@ -165,11 +182,11 @@ Ask your AI to "bring back" tabs and it reopens them from the newest list. Delet
 
 ## Compatibility
 
-| | Chrome and Chromium | Firefox |
+| | Chrome and Chromium | Firefox 140 or newer |
 |---|---|---|
 | Tab tools | Yes | Yes |
-| Tab groups | Yes | 139 or newer |
-| `execute_script` | No, returns an error | Yes |
+| Tab groups | Yes | Yes |
+| `execute_script` | Chrome 138+ with Allow User Scripts on (135-137 with Developer mode) | Full build only (`-firefox-full.zip`), not the store version |
 | Last-used times in `cluster_tabs` and records | Chrome 121 or newer | Yes |
 
 Chrome and Firefox can be connected at the same time. Brave, Edge and Opera use the Chrome build.
@@ -184,9 +201,13 @@ bash install.sh
 cd extension && npm install && npm run build && npm run build:firefox
 ```
 
-`install.sh` installs the server's dependencies. Claude Code picks up the server from `.mcp.json` when you open the repository. Load the extension from `extension/.output/chrome-mv3/` or `extension/.output/firefox-mv2/manifest.json`.
+`install.sh` installs the server's dependencies. Claude Code picks up the server from `.mcp.json` when you open the repository. Load the extension from `extension/.output/chrome-mv3/` or `extension/.output/firefox-mv2/manifest.json`, and pair it with the code from `node native-host/host.js pair`.
 
 </details>
+
+## Privacy
+
+No servers, accounts or analytics: your tabs go only to the server on your own computer, and from there to the AI app you connected. See [PRIVACY.md](PRIVACY.md).
 
 ## License
 

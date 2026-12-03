@@ -6,7 +6,7 @@ export const snapshotTabsTool = {
   name: 'snapshot_tabs',
   title: 'Save a Record of Open Tabs',
   description:
-    'Save a record of every open tab (title, link, window, tab group, pinned, last used) to a ' +
+    'Save a record of every open tab outside private windows (title, link, window, tab group, pinned, last used) to a ' +
     'file in this computer\'s app-data folder, before closing anything. Nothing leaves the ' +
     'computer, and no cookies or typed form text are saved. Call it once at the start of a ' +
     'clean-up; reopen_tabs can later reopen tabs from the record.\n\n' +
@@ -18,7 +18,7 @@ export const snapshotTabsTool = {
   },
 
   execute: async ({ browser }) => {
-    const tabs = await liveTabs(browser);
+    const tabs = (await liveTabs(browser)).filter((t) => !t.incognito);
     const record = buildRecord(tabs, await liveGroups());
     const { name, path } = writeRecord(record, snapshotDir());
     const byBrowser = {};

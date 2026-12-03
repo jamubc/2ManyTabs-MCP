@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.0.0] - 2026-12-03
+
+### Security
+- **The extension and hosts are paired (fixes GHSA-p3q4-qv9x-8h3m).** Run `npx -y 2manytabs-mcp-host@4.0.0 pair` and paste the code into the popup once. Every bridge connection proves the code in both directions before anything else happens, so other local programs can no longer drive the browser through `/peer` or a fake extension, nor pose as the host while port 9876 is free. **Breaking:** an unpaired extension does not connect; host and extension must both be this version or newer. Update the host in every MCP client: an older host can't pair, so its tools fail while a newer one is running, and a newer host that finds an older one on the port says so instead of reporting the extension as disconnected.
+- **Page access is opt-in.** `scripting` and `*://*/*` are now optional permissions, granted from a "Read pages" switch in the popup. Until then `get_tab_text` and `execute_script` are refused by the extension.
+- **Running scripts is a separate switch.** `execute_script` also needs "Run scripts", off by default and turned off again whenever page access is removed.
+- **You approve every script.** Before a script runs, a window shows the code and the tab, and you run it once, always on that site, or not at all. The extension enforces this itself, whatever the host sends, so a web page can't talk your agent into quietly running code in another tab.
+
+### Added
+- **`execute_script` in Chrome** (Chrome 135 or newer), through Chrome's User Scripts API: turn on "Run scripts" in the popup and "Allow User Scripts" on the extension's details page (or Developer mode in Chrome 135-137).
+- The pairing handshake names a bridge protocol. When a store-updated extension meets an older host, or the other way round, the extension popup and the host's tool errors say which one to update, instead of failing as a pairing problem.
+- A privacy policy, [PRIVACY.md](PRIVACY.md).
+
+### Changed
+- Minimum Node.js version is now 20.
+- Firefox: the extension now needs Firefox 140 or newer and declares what it sends to the host, using Firefox's built-in consent: browsing activity (tab URLs and titles) always, and website content only once you turn on "Read pages".
+- Firefox comes in two builds. The store version (`-firefox.zip`) leaves out `execute_script`, which Mozilla's add-on rules don't allow; the full build (`-firefox-full.zip`) keeps it.
+- New icon.
+
+### Fixed
+- `snapshot_tabs` no longer saves tabs from private windows when the extension is allowed to run there.
+
 ## [3.1.1] - 2026-11-14
 
 ### Security

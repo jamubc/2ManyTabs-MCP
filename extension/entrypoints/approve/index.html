@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Run this script? - 2ManyTabs MCP</title>
+  <style>
+    :root {
+      --bg-popup: #121416;
+      --bg-panel: #0A0C0E;
+      --bg-btn: #1B1E22;
+      --bg-btn-hover: #24282E;
+      --border-panel: #2F3338;
+      --divider: #30343A;
+      --text-primary: #F4F1ED;
+      --text-secondary: #A2A5AC;
+      --amber: #FFB449;
+      --red: #FF6B5B;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      background: var(--bg-popup);
+      color: var(--text-secondary);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      flex: none;
+      display: block;
+    }
+
+    h1 {
+      color: var(--text-primary);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .target-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-panel);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .target-label {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .target-title {
+      color: var(--text-primary);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .target-url {
+      font-size: 11px;
+      color: var(--text-secondary);
+      overflow-wrap: anywhere;
+    }
+
+    .world {
+      margin-top: 3px;
+      font-size: 11.5px;
+      color: var(--amber);
+    }
+
+    pre {
+      flex: 1;
+      min-height: 120px;
+      overflow: auto;
+      padding: 12px;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--text-primary);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-panel);
+      border-radius: 10px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .note {
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text-secondary);
+    }
+
+    .actions {
+      border-top: 1px solid var(--divider);
+      padding-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      padding: 7px 14px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      border-radius: 999px;
+      cursor: pointer;
+      border: 1px solid var(--border-panel);
+      background: var(--bg-btn);
+      color: var(--text-primary);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--bg-btn-hover);
+      border-color: var(--divider);
+    }
+
+    button.primary {
+      color: var(--bg-popup);
+      background: var(--amber);
+      border-color: var(--amber);
+    }
+
+    button.primary:hover {
+      filter: brightness(1.06);
+    }
+
+    button.deny {
+      margin-left: auto;
+      color: var(--red);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="title-row">
+    <svg class="brand-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1248 1248" aria-hidden="true">
+      <rect width="1248" height="1248" rx="240" fill="#E34802"/>
+      <path fill="#FCBE7D" d="M207 224C207 162 258 112 320 112H501C548 112 568 142 593 177C610 199 631 210 658 210H1004C1079 210 1139 271 1139 345V837C1139 924 1071 994 984 994H320C258 994 207 943 207 881Z"/>
+      <path fill="#FDFDFD" d="M109 442C109 375 162 322 228 322H454C491 322 511 340 533 375C550 399 574 410 601 410H875C936 410 985 459 985 520V972C985 1038 936 1091 875 1091H229C163 1091 109 1038 109 972Z"/>
+      <path fill="#E34802" d="M303 661C317 550 404 469 540 469H620C734 469 806 536 806 633C806 700 771 745 706 781L508 877L818 875V1001H272V971C272 882 332 833 438 775L586 696C624 676 645 660 645 634C645 605 619 589 575 589H553C502 589 468 612 460 661Z"/>
+    </svg>
+    <h1 id="heading">Run this script?</h1>
+  </div>
+  <div class="target-card" id="request" hidden>
+    <div class="target-label">Your AI agent wants to run this JavaScript in:</div>
+    <div class="target-title" id="tabTitle"></div>
+    <div class="target-url" id="tabUrl"></div>
+    <div class="world" id="world" hidden>Runs inside the page's own JavaScript, with the page's access.</div>
+  </div>
+  <pre id="script" hidden></pre>
+  <div class="note" id="note">It can read and change anything on that page, as you. Only run code you understand or trust.</div>
+  <div class="actions" id="actions" hidden>
+    <button type="button" class="primary" id="once">Run once</button>
+    <button type="button" id="always" hidden></button>
+    <button type="button" class="deny" id="deny">Don't run</button>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,25 +1,23 @@
-import { WebSocket } from 'ws';
 import { startBridge, callExtension, isExtensionConnected, bridgeStatus } from '../bridge.js';
+import { usePairingFile, connectPaired } from './pairing.js';
 
 const PORT = Number(process.env.MANYTABS_BRIDGE_PORT) || 9876;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
 const assert = (cond, msg) => { console.error(cond ? '  ✓' : '  ✗', msg); if (!cond) failures++; };
 
+const code = usePairingFile();
 startBridge();
 await sleep(300);
 assert(bridgeStatus().role === 'owner', 'lone host became OWNER');
 
 const chromeTabsExtra = [];
 
-const chromeExt = new WebSocket(`ws://127.0.0.1:${PORT}/?browser=chrome&name=Chrome&instance=chrome_inst`, {
-  origin: 'chrome-extension://mock-chrome-id',
-});
-
 const chromeStatus = [];
 const chromeActivity = [];
-chromeExt.on('message', (raw) => {
-  const msg = JSON.parse(raw);
+const chromeExt = await connectPaired(`ws://127.0.0.1:${PORT}/?browser=chrome&name=Chrome&instance=chrome_inst`, {
+  origin: 'chrome-extension://mock-chrome-id',
+}, code, (msg) => {
   if (msg.type === 'status') chromeStatus.push(msg);
   if (msg.type === 'activity') chromeActivity.push(msg);
   if (msg.type) return;
@@ -42,16 +40,12 @@ chromeExt.on('message', (raw) => {
   }
 });
 
-await new Promise((r) => chromeExt.on('open', r));
 await sleep(100);
 assert(isExtensionConnected(), 'Bridge connected with Chrome');
 
-const firefoxExt = new WebSocket(`ws://127.0.0.1:${PORT}/?browser=firefox&name=Firefox&instance=firefox_inst`, {
+const firefoxExt = await connectPaired(`ws://127.0.0.1:${PORT}/?browser=firefox&name=Firefox&instance=firefox_inst`, {
   origin: 'moz-extension://mock-firefox-id',
-});
-
-firefoxExt.on('message', (raw) => {
-  const msg = JSON.parse(raw);
+}, code, (msg) => {
   if (msg.type) return;
   if (msg.action === 'query_tabs') {
     firefoxExt.send(JSON.stringify({
@@ -71,7 +65,6 @@ firefoxExt.on('message', (raw) => {
   }
 });
 
-await new Promise((r) => firefoxExt.on('open', r));
 await sleep(100);
 
 const status = bridgeStatus();
@@ -92,9 +85,8 @@ assert(resFirefox?.result === 'Executed in Firefox tab 20', 'Targeted call route
 const resChrome = await callExtension('activate_tab', { tab_id: 11 });
 assert(resChrome?.success === true, 'Targeted call auto-routed to Chrome tab 11 via tab cache');
 
-let chromeErr = null;
-try { await callExtension('execute_script', { tab_id: 'chrome:11', script: '1' }); } catch (e) { chromeErr = e; }
-assert(/not available in Chrome/.test(chromeErr?.message), 'execute_script on a Chrome tab is refused with a clear message');
+const chromeScript = await callExtension('execute_script', { tab_id: 'chrome:11', script: '1' });
+assert(chromeScript?.result === 'Executed in Chrome tab 11', 'execute_script on a Chrome tab is routed to Chrome, which decides');
 
 const act = chromeActivity.find((a) => a.action === 'activate_tab');
 assert(act?.target === 'chrome_inst' && act?.agent === 0, 'Every routed call is announced with its target browser and agent');

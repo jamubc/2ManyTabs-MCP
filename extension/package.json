@@ -1,6 +1,6 @@
 {
   "name": "2manytabs-mcp-extension",
-  "version": "3.1.1",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,8 +8,11 @@
     "dev:firefox": "wxt -b firefox",
     "build": "wxt build",
     "build:firefox": "wxt build -b firefox",
+    "build-for-amo": "wxt build -b firefox",
+    "build:firefox-full": "wxt build -b firefox --mode full",
     "zip": "wxt zip",
-    "zip:firefox": "wxt zip -b firefox"
+    "zip:firefox": "wxt zip -b firefox",
+    "zip:firefox-full": "wxt zip -b firefox --mode full --no-sources"
   },
   "devDependencies": {
     "wxt": "^0.21.4"
