@@ -12,7 +12,7 @@ export const executeScriptTool = {
     'The user sees the script and the tab and must approve it before it runs (unless they chose to always allow that site), ' +
     'so tell them first what it does; the call waits up to 2 minutes for their answer. ' +
     'Needs "Read pages" and "Run scripts", which the user turns on in the extension popup; both are off by default. ' +
-    'Chrome also needs "Allow User Scripts" on the extension\'s details page (Chrome 135 or newer). ' +
+    'Chrome also needs "Allow User Scripts" on the extension\'s details page (or Developer mode in Chrome 135-137). ' +
     'The Firefox store version cannot run scripts; the full Firefox build from GitHub releases can. ' +
     'Fails on restricted system URLs (e.g. chrome://, about:, extensions).',
   annotations: {

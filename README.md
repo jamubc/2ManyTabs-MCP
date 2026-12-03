@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://github.com/jamubc/2ManyTabs-MCP">
-    <img alt="2ManyTabs MCP" width="240" src="docs/logo.png">
+    <img alt="2ManyTabs MCP" width="240" src="https://raw.githubusercontent.com/jamubc/2ManyTabs-MCP/main/docs/logo.png">
   </a>
 </div>
 
@@ -14,7 +14,7 @@ Once it's installed, tell your AI **"I have too many tabs open, help me clean up
 
 ### 1. Add the MCP server
 
-One command, with Node.js 18 or newer installed. In Claude Code:
+One command, with Node.js 20 or newer installed. In Claude Code:
 
 ```shell
 claude mcp add 2manytabs-mcp -- npx -y 2manytabs-mcp-host@4.0.0
@@ -136,7 +136,7 @@ Tab ids look like `chrome:12` or `firefox:34`, and several browsers can be conne
 Two switches in the extension popup are off by default:
 
 - **Read pages** lets `get_tab_text` read the text of any page. Turning it on asks your browser to allow access to all sites; turning it off takes that access back.
-- **Run scripts** lets `execute_script` run JavaScript in a page with your logins. Before each script runs, a window shows you the code and the tab: run it once, always on that site, or not at all. It needs Read pages, and turns off again whenever Read pages does, which also forgets the sites you always allowed. In Chrome, also turn on **Allow User Scripts** on the extension's details page; the popup has a link.
+- **Run scripts** lets `execute_script` run JavaScript in a page with your logins. Before each script runs, a window shows you the code and the tab: run it once, always on that site, or not at all. It needs Read pages, and turns off again whenever Read pages does, which also forgets the sites you always allowed. In Chrome, also turn on **Allow User Scripts** on the extension's details page (or **Developer mode** in Chrome 135-137); the popup has a link.
 
 ## Usage
 
@@ -186,7 +186,7 @@ Ask your AI to "bring back" tabs and it reopens them from the newest list. Delet
 |---|---|---|
 | Tab tools | Yes | Yes |
 | Tab groups | Yes | Yes |
-| `execute_script` | Chrome 135 or newer, with Allow User Scripts on | Full build only (`-firefox-full.zip`), not the store version |
+| `execute_script` | Chrome 138+ with Allow User Scripts on (135-137 with Developer mode) | Full build only (`-firefox-full.zip`), not the store version |
 | Last-used times in `cluster_tabs` and records | Chrome 121 or newer | Yes |
 
 Chrome and Firefox can be connected at the same time. Brave, Edge and Opera use the Chrome build.

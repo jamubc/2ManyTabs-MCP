@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import http from 'node:http';
 import { startBridge, callExtension, isExtensionConnected, bridgeStatus } from '../bridge.js';
 import { WebSocket } from 'ws';
 import { usePairingFile, connectPaired, closeCode } from './pairing.js';
@@ -84,6 +86,26 @@ await sleep(150);
 let after = '';
 try { await callExtension('ping'); } catch (e) { after = e.message; }
 assert(/not connected/i.test(after), 'a matching extension clears the protocol message');
+
+const httpProbe = await new Promise((resolve, reject) => {
+  const req = http.request({ host: '127.0.0.1', port: PORT, method: 'OPTIONS', path: '/' }, (res) => {
+    res.resume();
+    resolve({ status: res.statusCode, headers: res.headers });
+  });
+  req.on('error', reject);
+  req.end();
+});
+assert(httpProbe.status === 426, 'HTTP requests return 426 Upgrade Required');
+assert(!httpProbe.headers['access-control-allow-origin'] && !httpProbe.headers['access-control-allow-private-network'],
+  'HTTP responses expose no CORS or Private Network Access headers');
+
+fs.rmSync(process.env.MANYTABS_PAIRING_FILE);
+const { loadPairingCode } = await import('../lib/auth.js');
+const rotatedCode = loadPairingCode();
+assert(rotatedCode !== code, 'deleting pairing-code creates a fresh secret');
+const rotatedExt = await connectPaired(`ws://127.0.0.1:${PORT}/`, { origin }, rotatedCode, () => {});
+assert(isExtensionConnected(), 'extension pairs immediately after pairing-code rotation without host restart');
+rotatedExt.close();
 
 console.error(failures === 0 ? '\nOWNER PATH: ALL PASS' : `\nOWNER PATH: ${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

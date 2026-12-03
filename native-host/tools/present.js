@@ -1,5 +1,6 @@
 import {
   compact,
+  safeDomainOf,
   tabLabel,
   TITLE_TRUNCATE_FULL,
   HISTOGRAM_BAR_MAX,
@@ -30,7 +31,7 @@ function renderHistogram(histogram) {
 function renderByDomain(tabs, groupMap, urlLine) {
   const grouped = {};
   for (const t of tabs) {
-    const domain = t.url ? new URL(t.url).hostname : '(local)';
+    const domain = safeDomainOf(t);
     (grouped[domain] ??= []).push(t);
   }
 

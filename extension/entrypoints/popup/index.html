@@ -4,43 +4,100 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>2ManyTabs MCP</title>
+  <meta name="manifest.default_icon" content='{ "16": "icon/16.png", "32": "icon/32.png" }' />
   <style>
     :root {
-      --ink: #0e1013;
-      --ink-raised: #16191e;
-      --bay: #090a0c;
-      --line: #262a31;
-      --text: #efece6;
-      --muted: #9a958b;
-      --faint: #6b675f;
-      --amber: #ffb547;
-      --amber-dim: rgba(255, 181, 71, 0.3);
-      --ice: #9ad8ff;
-      --ice-dim: rgba(154, 216, 255, 0.22);
-      --red: #ff6b5b;
+      --bg-popup: #121416;
+      --bg-network: #0A0C0E;
+      --bg-input: #0C0E10;
+      --bg-btn: #1B1E22;
+      --bg-btn-hover: #24282E;
+      --border-popup: #383B40;
+      --border-network: #2F3338;
+      --divider: #30343A;
+      --divider-subtle: #1E2228;
+      --text-primary: #F4F1ED;
+      --text-secondary: #A2A5AC;
+      --text-muted: #72767E;
+      --amber: #FFB449;
+      --agent-link: #9B7138;
+      --toggle-off: #444850;
+      --brand-orange: #E34802;
+      --ice: #9EDAFF;
+      --browser-link: #6B96B1;
+      --browser-halo: #52758A;
+      --hub-fill: #131619;
+      --hub-stroke: #434951;
+      --disabled-stroke: #454545;
+      --disabled-fill: #555555;
+      --red: #FF6B5B;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      width: 260px;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      width: 300px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 13px;
-      background: radial-gradient(120% 90% at 50% 0%, var(--ink-raised) 0%, var(--ink) 70%);
-      color: var(--muted);
-      padding: 16px 16px 14px;
+      background: var(--bg-popup);
+      color: var(--text-secondary);
+      padding: 14px 15px 12px;
       display: flex;
       flex-direction: column;
-      position: relative;
       overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 35px;
+      height: 35px;
+      flex: none;
+      display: block;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-subtitle {
+      font-size: 11.5px;
+      font-weight: 400;
+      color: var(--text-secondary);
+      line-height: 1.25;
+      margin-top: 2px;
     }
 
     .toggle-container {
-      position: absolute;
-      top: 14px;
-      right: 16px;
-      width: 28px;
-      height: 16px;
+      position: relative;
+      display: inline-block;
+      width: 37px;
+      height: 21px;
+      flex: none;
     }
 
     .toggle-input {
@@ -54,28 +111,30 @@
       position: absolute;
       cursor: pointer;
       inset: 0;
-      background-color: var(--line);
+      background-color: var(--toggle-off);
       transition: background-color 0.2s ease;
-      border-radius: 16px;
+      border-radius: 999px;
     }
 
     .toggle-slider:before {
       position: absolute;
       content: "";
-      height: 12px;
-      width: 12px;
-      left: 2px;
-      bottom: 2px;
-      background-color: var(--muted);
-      transition: transform 0.2s ease;
+      height: 15px;
+      width: 15px;
+      left: 3px;
+      top: 3px;
+      background-color: var(--bg-popup);
+      transition: transform 0.2s ease, background-color 0.2s ease;
       border-radius: 50%;
     }
 
-    .toggle-input:checked + .toggle-slider { background-color: var(--amber); }
+    .toggle-input:checked + .toggle-slider {
+      background-color: var(--amber);
+    }
 
     .toggle-input:checked + .toggle-slider:before {
-      transform: translateX(12px);
-      background-color: var(--ink);
+      transform: translateX(16px);
+      background-color: var(--bg-popup);
     }
 
     .toggle-input:focus-visible + .toggle-slider {
@@ -83,12 +142,20 @@
       outline-offset: 2px;
     }
 
+    .toggle-input:disabled + .toggle-slider {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
     .bay {
-      margin-top: 26px;
-      padding: 10px 6px 8px;
-      background: var(--bay);
-      border: 1px solid var(--line);
-      box-shadow: inset 0 10px 24px rgba(0, 0, 0, 0.6);
+      background: var(--bg-network);
+      border: 1px solid var(--border-network);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .link-map {
+      padding: 6px 0 2px;
     }
 
     .link-map svg {
@@ -99,70 +166,86 @@
 
     .link {
       fill: none;
-      stroke-width: 1.5;
-      transition: stroke 0.6s ease, stroke-width 0.6s ease;
+      stroke-width: 1.8;
+      transition: stroke 0.5s ease, stroke-width 0.5s ease;
     }
 
-    .link.agent { stroke: var(--amber-dim); }
-    .link.browser { stroke: var(--ice-dim); }
-    .link.browser.here { stroke: rgba(154, 216, 255, 0.55); }
+    .link.agent { stroke: var(--agent-link); }
+    .link.browser { stroke: var(--browser-link); }
+    .link.browser.here { stroke: var(--browser-link); }
 
     .link.agent.firing {
       stroke: var(--amber);
-      stroke-width: 2;
+      stroke-width: 2.3;
       transition: none;
     }
 
     .link.browser.firing,
     .link.browser.hot {
       stroke: var(--ice);
-      stroke-width: 2;
+      stroke-width: 2.3;
       transition: none;
     }
 
     .link-map:not(.live) .link {
-      stroke: var(--line);
-      stroke-dasharray: 3 4;
+      stroke: var(--disabled-stroke);
     }
 
     .node-dot.agent { fill: var(--amber); }
-    .node-dot.browser { fill: var(--faint); }
+    .node-dot.browser { fill: var(--browser-link); }
     .node-dot.browser.here { fill: var(--ice); }
-    .link-map:not(.live) .node-dot { fill: var(--line); }
+    .link-map:not(.live) .node-dot { fill: var(--disabled-fill); }
 
     .halo {
       fill: none;
-      stroke: var(--ice);
-      stroke-width: 1;
-      opacity: 0.45;
+      stroke: var(--browser-halo);
+      stroke-width: 1.5;
+    }
+
+    .agent-count {
+      font-size: 11px;
+      font-weight: 600;
+      fill: var(--text-primary);
+    }
+
+    .agent-word {
+      font-size: 9px;
+      fill: var(--text-secondary);
+    }
+
+    .mcp-label {
+      font-size: 11px;
+      fill: var(--text-secondary);
     }
 
     .node-label {
       font-size: 11px;
-      fill: var(--faint);
+      font-weight: 500;
+      fill: var(--text-secondary);
     }
 
     .node-label.here {
-      fill: var(--text);
-      font-weight: 600;
+      fill: var(--text-primary);
     }
 
-    .node.browser:hover .node-label { fill: var(--text); }
+    .node.browser:hover .node-label { fill: var(--text-primary); }
 
     .eye-frame {
-      fill: var(--ink);
-      stroke: var(--line);
+      fill: var(--hub-fill);
+      stroke: var(--hub-stroke);
       stroke-width: 2;
-      transition: stroke 0.6s ease;
+      transition: stroke 0.5s ease;
     }
-
-    .live .eye-frame { stroke: #3a3f48; }
 
     .eye-pupil {
       fill: none;
       stroke: var(--amber);
-      stroke-width: 2;
-      transition: filter 0.6s ease;
+      stroke-width: 3;
+      transition: stroke 0.5s ease, filter 0.5s ease;
+    }
+
+    .link-map:not(.live) .eye-pupil {
+      stroke: var(--disabled-fill);
     }
 
     .eye.firing .eye-frame {
@@ -175,35 +258,72 @@
       transition: none;
     }
 
-    .pulse.agent { fill: #ffe3b3; }
-    .pulse.browser { fill: #e3f4ff; }
+    .pulse.agent { fill: #FFE3B3; }
+    .pulse.browser { fill: #E3F4FF; }
 
     .last-call {
-      margin-top: 6px;
-      font-size: 11px;
-      color: var(--faint);
-      text-align: center;
-      font-variant-numeric: tabular-nums;
+      margin: 0 12px;
+      padding: 8px 0 9px;
+      border-top: 1px solid var(--divider-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
     }
 
-    .last-call strong {
-      color: var(--muted);
+    .last-call-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .last-call-icon {
+      width: 13px;
+      height: 13px;
+      flex: none;
+      color: var(--disabled-fill);
+    }
+
+    .last-call.has-activity .last-call-icon {
+      color: var(--amber);
+    }
+
+    .last-call-action {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    .last-call.has-activity .last-call-action {
+      color: var(--text-primary);
       font-weight: 500;
+    }
+
+    .last-call-time {
+      flex: none;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
     }
 
     .vision-container {
       display: flex;
       flex-direction: column;
       align-items: center;
-      margin: 20px 0 18px;
+      padding: 15px 0 14px;
       user-select: none;
     }
 
     .vision-eyebrow {
-      font-size: 11px;
-      color: var(--faint);
-      font-weight: 500;
-      margin-bottom: 2px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 400;
+      margin-bottom: 3px;
     }
 
     .vision-main {
@@ -213,74 +333,74 @@
     }
 
     .tab-count-value {
-      font-size: 40px;
-      font-weight: 800;
-      letter-spacing: -1px;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
-      color: var(--text);
+      color: var(--text-primary);
       line-height: 1.1;
     }
 
     .vision-tabs-text {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 600;
-      color: var(--text);
+      color: var(--text-primary);
     }
 
-    .settings {
-      border-top: 1px solid var(--line);
-      padding: 10px 0;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    .pair-section {
+      border-top: 1px solid var(--divider);
+      padding: 13px 0;
     }
 
-    .setting {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .setting-name {
-      color: var(--text);
-      font-weight: 500;
-      white-space: nowrap;
-    }
-
-    .setting-hint {
-      font-size: 11px;
-      color: var(--faint);
+    .pair-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 8px;
     }
 
     .pair-form {
       display: flex;
-      gap: 6px;
-      min-width: 0;
+      align-items: center;
+      gap: 8px;
     }
 
     .pair-form input {
-      width: 80px;
+      flex: 1;
       min-width: 0;
-      padding: 3px 6px;
+      height: 32px;
+      padding: 0 10px;
       font: inherit;
-      font-size: 11px;
-      color: var(--text);
-      background: var(--bay);
-      border: 1px solid var(--line);
-      border-radius: 4px;
+      font-size: 12px;
+      color: var(--text-primary);
+      background: var(--bg-input);
+      border: 1px solid var(--divider);
+      border-radius: 7px;
+    }
+
+    .pair-form input::placeholder {
+      color: var(--text-muted);
     }
 
     .pair-form button {
-      padding: 3px 8px;
+      flex: none;
+      height: 32px;
+      padding: 0 15px;
       font: inherit;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--ink);
-      background: var(--amber);
-      border: 0;
-      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-primary);
+      background: var(--bg-btn);
+      border: 1px solid var(--border-network);
+      border-radius: 999px;
       cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .pair-form button:hover {
+      background: var(--bg-btn-hover);
+      border-color: var(--border-popup);
     }
 
     .pair-form input:focus-visible,
@@ -289,15 +409,70 @@
       outline-offset: 1px;
     }
 
-    .setting-hint code {
-      color: var(--muted);
+    .pair-status {
+      margin-top: 8px;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 11.5px;
+      line-height: 1.38;
+      color: var(--text-secondary);
+    }
+
+    .pair-status-icon {
+      width: 12px;
+      height: 12px;
+      margin-top: 2px;
+      flex: none;
+      color: var(--text-secondary);
+    }
+
+    .pair-status code {
+      color: var(--text-primary);
       word-break: break-all;
+      font-size: 11px;
+    }
+
+    .settings {
+      border-top: 1px solid var(--divider);
+      padding: 13px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .setting {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .setting-copy {
+      min-width: 0;
+    }
+
+    .setting-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 21px;
+    }
+
+    .setting-hint {
+      font-size: 11.5px;
+      line-height: 1.38;
+      color: var(--text-secondary);
+      margin-top: 2px;
     }
 
     .setting[hidden],
     .setting-hint[hidden] { display: none; }
 
-    .setting-hint strong { color: var(--muted); font-weight: 600; }
+    .setting-hint strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
 
     .link-button {
       padding: 0;
@@ -314,44 +489,42 @@
       outline-offset: 1px;
     }
 
-    .toggle-input:disabled + .toggle-slider {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-
-    .setting .toggle-container {
-      position: relative;
-      top: auto;
-      right: auto;
-      flex: none;
-    }
-
     .footer {
-      border-top: 1px solid var(--line);
-      padding-top: 12px;
+      border-top: 1px solid var(--divider);
+      padding-top: 11px;
     }
 
     .links-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 11px;
+      font-size: 12px;
     }
 
     .support-link {
-      color: var(--faint);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
       text-decoration: none;
       font-weight: 500;
     }
 
+    .support-link svg {
+      width: 14px;
+      height: 14px;
+      flex: none;
+      fill: currentColor;
+    }
+
     .support-link:hover,
-    .support-link:focus-visible { color: var(--text); }
+    .support-link:focus-visible { color: var(--text-primary); }
 
     .pill {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-weight: 600;
+      font-weight: 500;
     }
 
     .status-dot {
@@ -361,62 +534,92 @@
     }
 
     .pill.connected { color: var(--amber); }
-    .pill.connected .status-dot { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+    .pill.connected .status-dot { background: var(--amber); }
+    .pill.off { color: var(--text-secondary); }
+    .pill.off .status-dot { background: var(--toggle-off); }
     .pill.disconnected { color: var(--red); }
     .pill.disconnected .status-dot { background: var(--red); }
   </style>
 </head>
 
 <body>
-  <label class="toggle-container" aria-label="Turn the MCP connection on or off">
-    <input type="checkbox" id="powerToggle" class="toggle-input" checked>
-    <span class="toggle-slider"></span>
-  </label>
+  <header class="header">
+    <div class="brand">
+      <svg class="brand-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1248 1248" aria-hidden="true">
+        <rect width="1248" height="1248" rx="240" fill="#E34802"/>
+        <path fill="#FCBE7D" d="M207 224C207 162 258 112 320 112H501C548 112 568 142 593 177C610 199 631 210 658 210H1004C1079 210 1139 271 1139 345V837C1139 924 1071 994 984 994H320C258 994 207 943 207 881Z"/>
+        <path fill="#FDFDFD" d="M109 442C109 375 162 322 228 322H454C491 322 511 340 533 375C550 399 574 410 601 410H875C936 410 985 459 985 520V972C985 1038 936 1091 875 1091H229C163 1091 109 1038 109 972Z"/>
+        <path fill="#E34802" d="M303 661C317 550 404 469 540 469H620C734 469 806 536 806 633C806 700 771 745 706 781L508 877L818 875V1001H272V971C272 882 332 833 438 775L586 696C624 676 645 660 645 634C645 605 619 589 575 589H553C502 589 468 612 460 661Z"/>
+      </svg>
+      <div class="brand-text">
+        <div class="brand-title">2ManyTabs</div>
+        <div class="brand-subtitle">MCP browser bridge</div>
+      </div>
+    </div>
+    <label class="toggle-container" aria-label="Turn the MCP connection on or off">
+      <input type="checkbox" id="powerToggle" class="toggle-input" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </header>
 
   <div class="bay">
     <div class="link-map" id="linkMap" role="img" aria-label="Connection map"></div>
-    <div class="last-call" id="lastCall" aria-live="polite"></div>
+    <div class="last-call" id="lastCall" aria-live="polite">
+      <div class="last-call-left">
+        <svg class="last-call-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="1.5" y="2.5" width="13" height="11" rx="2.2"/>
+          <path d="M4.8 6.2L7 8 4.8 9.8M8.5 10h2.7"/>
+        </svg>
+        <span class="last-call-action" id="lastCallAction"></span>
+      </div>
+      <span class="last-call-time" id="lastCallTime"></span>
+    </div>
   </div>
 
   <div class="vision-container">
     <div class="vision-eyebrow">MCP can see</div>
     <div class="vision-main">
-      <span class="tab-count-value" id="tabCount">–</span>
+      <span class="tab-count-value" id="tabCount">-</span>
       <span class="vision-tabs-text" id="tabWord">Tabs</span>
     </div>
   </div>
 
-  <div class="settings">
-    <div>
-      <div class="setting">
-        <div class="setting-name">Pairing code</div>
-        <form class="pair-form" id="pairForm">
-          <input id="pairInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste code" aria-label="Pairing code">
-          <button type="submit">Save</button>
-        </form>
-      </div>
-      <div class="setting-hint" id="pairHint" aria-live="polite"></div>
+  <div class="pair-section">
+    <label for="pairInput" class="pair-label">Pairing code</label>
+    <form class="pair-form" id="pairForm">
+      <input id="pairInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste code" aria-label="Pairing code">
+      <button type="submit">Save</button>
+    </form>
+    <div class="pair-status">
+      <svg class="pair-status-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6.7 9.3a3.2 3.2 0 0 0 4.5 0l2-2a3.2 3.2 0 0 0-4.5-4.5L7.6 3.9"/>
+        <path d="M9.3 6.7a3.2 3.2 0 0 0-4.5 0l-2 2a3.2 3.2 0 0 0 4.5 4.5l1.1-1.1"/>
+      </svg>
+      <span id="pairHint" aria-live="polite"></span>
     </div>
+  </div>
+
+  <div class="settings">
     <div class="setting">
-      <div>
+      <div class="setting-copy">
         <div class="setting-name">Read pages</div>
-        <div class="setting-hint">Lets the agent read the text of any page</div>
+        <div class="setting-hint">Allows agents to read the text of any page.</div>
       </div>
-      <label class="toggle-container" aria-label="Let the agent read the text of any page">
+      <label class="toggle-container" aria-label="Allow agents to read the text of any page">
         <input type="checkbox" id="pageAccessToggle" class="toggle-input">
         <span class="toggle-slider"></span>
       </label>
     </div>
     <div class="setting" id="runScriptsRow" hidden>
-      <div>
+      <div class="setting-copy">
         <div class="setting-name">Run scripts</div>
-        <div class="setting-hint" id="runScriptsHint">Lets the agent run JavaScript in a page, as you, after you approve each script. Needs Read pages</div>
+        <div class="setting-hint" id="runScriptsHint">Lets agents run JavaScript in a page, as you, after you approve each script. Needs Read pages.</div>
         <div class="setting-hint" id="userScriptsNeeded" hidden>
           Also turn on <strong>Allow User Scripts</strong> in this extension's details.
           <button type="button" class="link-button" id="openDetails">Open details</button>
         </div>
       </div>
-      <label class="toggle-container" aria-label="Let the agent run JavaScript in a page after you approve it">
+      <label class="toggle-container" aria-label="Let agents run JavaScript in a page after you approve it">
         <input type="checkbox" id="runScriptsToggle" class="toggle-input">
         <span class="toggle-slider"></span>
       </label>
@@ -425,7 +628,12 @@
 
   <div class="footer">
     <div class="links-row">
-      <a href="https://github.com/jamubc/2ManyTabs-MCP" target="_blank" class="support-link">Github</a>
+      <a href="https://github.com/jamubc/2ManyTabs-MCP" target="_blank" rel="noopener noreferrer" class="support-link">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 0.3a7.7 7.7 0 0 0-2.43 15c.39.07.53-.17.53-.37v-1.3c-2.14.47-2.59-1.03-2.59-1.03-.35-.89-.86-1.13-.86-1.13-.7-.48.05-.47.05-.47.78.05 1.19.8 1.19.8.69 1.18 1.81.84 2.25.64.07-.5.27-.84.49-1.03-1.71-.19-3.51-.86-3.51-3.81 0-.84.3-1.53.79-2.07-.08-.2-.34-.98.08-2.04 0 0 .65-.21 2.12.79a7.34 7.34 0 0 1 3.86 0c1.47-1 2.12-.79 2.12-.79.42 1.06.16 1.84.08 2.04.49.54.79 1.23.79 2.07 0 2.96-1.8 3.62-3.52 3.81.28.24.53.71.53 1.43v2.12c0 .21.14.45.53.37A7.7 7.7 0 0 0 8 0.3Z"/>
+        </svg>
+        <span>GitHub</span>
+      </a>
       <div class="pill disconnected" id="statusPill">
         <span class="status-dot"></span>
         <span class="status-value" id="statusText">Disconnected</span>

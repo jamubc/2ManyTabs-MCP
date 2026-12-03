@@ -1,8 +1,10 @@
 const id = location.hash.slice(1);
 let answered = false;
+let armedAt = 0;
 
 function answer(value) {
   if (answered) return;
+  if (value !== 'deny' && Date.now() < armedAt) return;
   answered = true;
   browser.runtime.sendMessage({ type: 'approval-answer', id, answer: value }).finally(() => window.close());
 }
@@ -23,7 +25,8 @@ function show(request) {
     always.hidden = false;
   }
   for (const el of ['request', 'script', 'actions']) document.getElementById(el).hidden = false;
-  document.getElementById('once').focus();
+  armedAt = Date.now() + 400;
+  document.getElementById('deny').focus();
 }
 
 document.getElementById('once').addEventListener('click', () => answer('once'));

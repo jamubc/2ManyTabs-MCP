@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 2ManyTabs MCP – Install Script
+# 2ManyTabs MCP - Install Script
 # Usage: bash install.sh
 
 set -euo pipefail
@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOST_DIR="$SCRIPT_DIR/native-host"
 
 echo ""
-echo "☄️  2ManyTabs MCP – Installer"
+echo "☄️  2ManyTabs MCP - Installer"
 echo "=============================="
 
 # ---------------------------------------------------------------------------
@@ -16,11 +16,16 @@ echo "=============================="
 # ---------------------------------------------------------------------------
 
 if ! command -v node &>/dev/null; then
-  echo "❌  Node.js not found. Install it from https://nodejs.org (v18+) and re-run."
+  echo "❌  Node.js not found. Install it from https://nodejs.org (v20+) and re-run."
   exit 1
 fi
 
 NODE_VER=$(node -e "process.stdout.write(process.versions.node)")
+NODE_MAJOR=$(node -e "process.stdout.write(process.versions.node.split('.')[0])")
+if [ "$NODE_MAJOR" -lt 20 ]; then
+  echo "❌  Node.js $NODE_VER found, but v20 or newer is required. Upgrade at https://nodejs.org and re-run."
+  exit 1
+fi
 echo "✓  Node.js $NODE_VER found"
 
 # ---------------------------------------------------------------------------
@@ -42,7 +47,7 @@ WRAPPER="$HOST_DIR/host"
 cat > "$WRAPPER" <<'EOF'
 #!/usr/bin/env bash
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec node "$SCRIPT_DIR/host.js"
+exec node "$SCRIPT_DIR/host.js" "$@"
 EOF
 
 chmod +x "$WRAPPER"

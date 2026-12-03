@@ -1,21 +1,15 @@
-import { SCRIPT_SITES_KEY } from './permissions.js';
+import { SCRIPT_SITES_KEY, siteOf } from './permissions.js';
+
+export { siteOf };
 
 export const APPROVAL_TIMEOUT_MS = 120_000;
 export const APPROVAL_PAGE = '/approve.html';
 
 const pending = new Map();
 let lastId = 0;
+let queue = Promise.resolve();
 
-export function siteOf(url) {
-  try {
-    const { protocol, origin } = new URL(url);
-    return protocol === 'http:' || protocol === 'https:' ? origin : null;
-  } catch {
-    return null;
-  }
-}
-
-export async function askToRun(tab, script, world) {
+async function askOnce(tab, script, world) {
   const site = siteOf(tab.url);
   const { [SCRIPT_SITES_KEY]: sites = [] } = await browser.storage.local.get(SCRIPT_SITES_KEY);
   if (site && sites.includes(site)) return;
@@ -50,8 +44,15 @@ export async function askToRun(tab, script, world) {
     : 'The user declined to run this script.');
 }
 
+export function askToRun(tab, script, world) {
+  const run = queue.then(() => askOnce(tab, script, world));
+  queue = run.catch(() => {});
+  return run;
+}
+
 export function handleApprovalMessage(msg, sender, sendResponse) {
-  if (!sender?.url?.startsWith(browser.runtime.getURL(APPROVAL_PAGE))) return;
+  const pageUrl = browser.runtime.getURL(APPROVAL_PAGE);
+  if (sender?.url !== pageUrl && !sender?.url?.startsWith(`${pageUrl}#`)) return;
   const entry = pending.get(msg?.id);
   if (msg?.type === 'approval-answer') entry?.answer(msg.answer);
   sendResponse(msg?.type === 'approval-request' ? (entry?.request ?? null) : true);

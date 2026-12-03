@@ -61,4 +61,13 @@ describe('startHandshake', () => {
     const handshake = await startHandshake('code');
     assert.deepEqual(await handshake.receive({ id: 1, action: 'close_tabs', tab_ids: [1] }), { reject: BAD_HOST });
   });
+
+  it('rejects a welcome before challenge and rejects a duplicate challenge', async () => {
+    const h1 = await startHandshake('code');
+    assert.deepEqual(await h1.receive({ type: 'welcome', proof: '0'.repeat(64) }), { reject: BAD_HOST });
+    const h2 = await startHandshake('code');
+    const first = await h2.receive(challenge(newNonce()));
+    assert.ok(first.send);
+    assert.deepEqual(await h2.receive(challenge(newNonce())), { reject: BAD_HOST });
+  });
 });

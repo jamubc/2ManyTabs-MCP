@@ -10,7 +10,7 @@ Effective 2 December 2026. Applies to the 2ManyTabs MCP browser extension and th
 
 - **Tabs:** each tab's address, title, window, tab group, whether it is pinned, playing sound or loading, whether it is in a private window, and when you last used it.
 - **Page text, only if you turn on "Read pages":** the visible text of a tab, when your AI app asks for it. This needs a permission you grant from the extension popup, and you can take it back at any time.
-- **Running scripts, only in builds that offer it and only if you turn it on:** a script your AI app asks to run in a tab, and the value it returns.
+- **Running scripts, only in builds that offer it and only if you turn it on:** a script your AI app asks to run in a tab (only after you approve it), and the value it returns.
 
 ## Where it goes
 
@@ -19,7 +19,7 @@ Effective 2 December 2026. Applies to the 2ManyTabs MCP browser extension and th
 
 ## What is stored
 
-- **In the browser:** the extension keeps its settings, the pairing code and the current connection status in its own extension storage.
+- **In the browser:** the extension keeps its settings, the pairing code, any sites where you chose to always allow scripts, and the current connection status in its own extension storage.
 - **On your computer:** when your AI app saves a record of your open tabs (to reopen them later), the server writes the tab addresses, titles and tab groups to a file in your user's app-data folder that only your account can read. Tabs in private windows are never written. The pairing code is kept next to those records. Delete the files to remove them.
 
 Nothing is sold, shared with anyone else or used for advertising, and nothing is sent to the developer.

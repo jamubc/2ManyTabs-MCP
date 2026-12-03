@@ -53,11 +53,12 @@ globalThis.WebSocket = class {
   close() {}
 };
 
-let queryTabs, groupTabs, updateGroup, updateTab, getTabText, executeScript, executeUserScript;
+let queryTabs, openTabs, groupTabs, updateGroup, updateTab, getTabText, executeScript, executeUserScript;
 
 before(async () => {
   const bg = await import('../../extension/lib/tab-ops.js');
   queryTabs = bg.queryTabs;
+  openTabs = bg.openTabs;
   groupTabs = bg.groupTabs;
   updateGroup = bg.updateGroup;
   updateTab = bg.updateTab;
@@ -230,6 +231,11 @@ describe('updateTab', () => {
     const result = await updateTab(9, undefined, undefined, undefined);
     assert.equal(result.updated, 9);
   });
+
+  it('rejects javascript: URLs in updateTab and openTabs', async () => {
+    await assert.rejects(() => updateTab(9, 'javascript:alert(1)', undefined, undefined), /javascript:/i);
+    await assert.rejects(() => openTabs(['javascript:alert(1)']), /javascript:/i);
+  });
 });
 
 describe('getTabText', () => {
@@ -350,6 +356,45 @@ describe('executeScript', () => {
     assert.equal(res.success, false);
     assert.match(res.error, /ReferenceError/);
   });
+
+  it('refuses when the tab navigated away from the approved site', async () => {
+    browser.tabs.get = async () => ({ url: 'https://other.example/page' });
+    await assert.rejects(
+      () => executeScript(1, '1', 'ISOLATED', { site: 'https://example.com', url: 'https://example.com/' }),
+      /navigated to another page/,
+    );
+  });
+
+  it('handles trailing comments, non-JSON values, and in-page origin changes in func', async () => {
+    browser.tabs.get = async () => ({ url: 'https://example.com/a' });
+    browser.scripting.executeScript = async ({ func, args }) => {
+      const prev = globalThis.location;
+      globalThis.location = { origin: 'https://example.com', href: 'https://example.com/a' };
+      try {
+        return [{ result: await func(...args) }];
+      } finally {
+        globalThis.location = prev;
+      }
+    };
+    const r1 = await executeScript(1, '42 // trailing comment', 'ISOLATED', { site: 'https://example.com', url: 'https://example.com/a' });
+    assert.deepEqual(r1, { success: true, result: 42 });
+
+    const r2 = await executeScript(1, '() => {}');
+    assert.deepEqual(r2, { success: true, result: null });
+
+    browser.scripting.executeScript = async ({ func, args }) => {
+      const prev = globalThis.location;
+      globalThis.location = { origin: 'https://evil.test', href: 'https://evil.test/' };
+      try {
+        return [{ result: await func(...args) }];
+      } finally {
+        globalThis.location = prev;
+      }
+    };
+    const r3 = await executeScript(1, '1', 'ISOLATED', { site: 'https://example.com', url: 'https://example.com/a' });
+    assert.equal(r3.success, false);
+    assert.match(r3.error, /navigated to another site/);
+  });
 });
 
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -414,9 +459,48 @@ describe('executeUserScript', () => {
     assert.equal(calls[0].world, 'MAIN');
   });
 
-  it('returns the browser error when the script cannot be injected', async () => {
-    browser.userScripts = { getScripts: async () => [], execute: async () => { throw new Error('Cannot access contents of the page.'); } };
+  it('returns the browser error when the script cannot be injected, without retrying', async () => {
+    let calls = 0;
+    browser.userScripts = {
+      getScripts: async () => [],
+      execute: async () => { calls++; throw new Error('Cannot access contents of the page.'); },
+    };
     assert.deepEqual(await executeUserScript(1, '1'), { success: false, error: 'Cannot access contents of the page.' });
+    assert.equal(calls, 1);
+  });
+
+  it('returns null instead of failing JSON parse for function or symbol values', async () => {
+    userScriptsRunning();
+    assert.deepEqual(plain(await executeUserScript(1, '() => {}')), { success: true, result: null });
+    assert.deepEqual(plain(await executeUserScript(1, 'Symbol("x")')), { success: true, result: null });
+  });
+
+  it('blocks cross-origin and file URL TOCTOU navigation before and inside the page', async () => {
+    browser.tabs.get = async () => ({ url: 'https://bank.test/account' });
+    const calls = userScriptsRunning({ location: { origin: 'https://bank.test', href: 'https://bank.test/account' } });
+    await assert.rejects(
+      () => executeUserScript(1, '1', 'ISOLATED', { site: 'https://example.com', url: 'https://example.com/' }),
+      /navigated to another page/,
+    );
+    assert.equal(calls.length, 0);
+
+    browser.tabs.get = async () => ({ url: 'https://example.com/page' });
+    userScriptsRunning({ location: { origin: 'https://bank.test', href: 'https://bank.test/account' } });
+    const res = await executeUserScript(1, '1', 'ISOLATED', { site: 'https://example.com', url: 'https://example.com/page' });
+    assert.equal(res.success, false);
+    assert.match(res.error, /navigated to another site/);
+
+    browser.tabs.get = async () => ({ url: 'file:///tmp/a.html' });
+    userScriptsRunning({ location: { origin: 'null', href: 'file:///etc/passwd' } });
+    const fileRes = await executeUserScript(1, '1', 'ISOLATED', { site: null, url: 'file:///tmp/a.html' });
+    assert.equal(fileRes.success, false);
+    assert.match(fileRes.error, /URL changed/);
+    browser.tabs.get = async () => ({ url: 'https://example.com' });
+  });
+
+  it('refuses on Chrome 120-134 where getScripts exists without execute', async () => {
+    browser.userScripts = { getScripts: async () => [] };
+    await assert.rejects(() => executeUserScript(1, '1'), /Chrome 135/);
   });
 
   it('says how to allow user scripts when the browser blocks them', async () => {

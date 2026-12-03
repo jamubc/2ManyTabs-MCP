@@ -16,8 +16,18 @@ export const SCRIPT_ENGINE = import.meta.env?.BROWSER === 'firefox'
 
 export const USER_SCRIPTS = { permissions: ['userScripts'] };
 
+export function siteOf(url) {
+  try {
+    const { protocol, origin } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:' ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export function userScriptsAvailable() {
   try {
+    if (typeof browser.userScripts?.execute !== 'function') return false;
     browser.userScripts.getScripts().catch(() => {});
     return true;
   } catch {

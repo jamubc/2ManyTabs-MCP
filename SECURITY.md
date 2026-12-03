@@ -1,5 +1,10 @@
 # Security Policy
 
+## Supported versions
+
+- **4.0.x**: supported.
+- **Below 4.0.0**: unsupported. Upgrade both the browser extension and `2manytabs-mcp-host` to 4.0.0 or newer.
+
 ## Reporting a vulnerability
 
 Report it privately through

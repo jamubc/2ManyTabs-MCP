@@ -26,13 +26,6 @@ const HOST_OLDER_MSG =
   'The 2ManyTabs MCP extension is newer than this host, so the two cannot talk. Update 2manytabs-mcp-host ' +
   'in every MCP client to the version shown for the extension on its browser extensions page, and restart them.';
 
-const PNA_HEADERS = {
-  'Access-Control-Allow-Origin':          '*',
-  'Access-Control-Allow-Private-Network': 'true',
-  'Access-Control-Allow-Headers':         'content-type',
-  'Access-Control-Allow-Methods':         'GET, OPTIONS',
-};
-
 let role            = 'starting';
 let bindInProgress  = false;
 
@@ -67,20 +60,15 @@ function attemptBind() {
   if (bindInProgress || role === 'owner') return;
   bindInProgress = true;
 
-  const httpServer = http.createServer((req, res) => {
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204, PNA_HEADERS);
-      res.end();
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('2ManyTabs MCP host running\n');
+  const httpServer = http.createServer((_req, res) => {
+    res.writeHead(426, { 'Content-Type': 'text/plain' });
+    res.end('Upgrade Required\n');
   });
 
   httpServer.on('error', (err) => {
     bindInProgress = false;
     if (err.code === 'EADDRINUSE') {
-      log(`Port ${WS_PORT} already owned by another host — joining as a follower.`);
+      if (!ownerUnpaired) log(`Port ${WS_PORT} already owned by another host; joining as a follower.`);
       becomeFollower();
     } else {
       log(`HTTP server error: ${err.message}`);
@@ -89,14 +77,11 @@ function attemptBind() {
 
   const wss = new WebSocketServer({ server: httpServer });
 
-  wss.on('headers', (headers) => {
-    headers.push('Access-Control-Allow-Origin: *');
-    headers.push('Access-Control-Allow-Private-Network: true');
-  });
   wss.on('error', (err) => { if (err.code !== 'EADDRINUSE') log(`WebSocket error: ${err.message}`); });
 
   wss.on('connection', (socket, req) => {
     const origin = req.headers.origin || '';
+    pairingCode = loadPairingCode();
 
     if (req.url === PEER_PATH) {
       if (origin) {
@@ -407,7 +392,7 @@ async function routeCall(action, params = {}, agent = 0) {
 
   if (params.browser) {
     const match = clients.find(c => c.browser === params.browser.toLowerCase() || c.id === params.browser);
-    if (!match) throw new Error(`No connected browser matches "${params.browser}".`);
+    if (!match) throw new Error(`No connected browser matches "${params.browser}". Connected: ${clients.map((c) => c.browser).join(', ')}.`);
     return sendToClient(match, action, withoutBrowser(params));
   }
 
@@ -421,6 +406,7 @@ function becomeFollower() {
 }
 
 function connectPeer() {
+  pairingCode = loadPairingCode();
   let socket;
   try {
     socket = new WebSocket(`ws://127.0.0.1:${WS_PORT}${PEER_PATH}`);
@@ -437,8 +423,9 @@ function connectPeer() {
     log('Bridge FOLLOWER connected to owner');
     flushReady();
   }, (err) => {
+    const first = !ownerUnpaired;
     ownerUnpaired = true;
-    log(`Owner rejected: ${err.message}`);
+    if (first) log(`Owner rejected: ${err.message}`);
   });
 
   function onOwnerMessage(msg) {
@@ -463,7 +450,7 @@ function connectPeer() {
 }
 
 function scheduleReElection() {
-  const delay = 200 + Math.floor(Math.random() * 300);
+  const delay = ownerUnpaired ? 5_000 : 200 + Math.floor(Math.random() * 300);
   setTimeout(() => {
     if (role === 'follower' && (!peerSocket || peerSocket.readyState !== WebSocket.OPEN)) {
       attemptBind();

@@ -6,9 +6,9 @@ Two components: a **browser extension** (built with [WXT](https://wxt.dev) as on
 
 Important notes:
 - Supports concurrent multi-browser sessions: Chrome with 100 tabs + Firefox with multiple windows can run simultaneously. Tabs are identified with optional browser prefixes (e.g. `chrome:12` or `firefox:34`).
-- Supports running JavaScript directly in browser tabs via `execute_script` (useful for pulling images, links, tables, or dynamic DOM elements). `get_tab_text` needs "Read pages", an optional permission the user grants in the extension popup; `execute_script` also needs the separate "Run scripts" switch, and the user approves each script in a window that shows the code and tab (or always allows a site). Both switches are off by default. Chrome runs scripts through its User Scripts API (Chrome 135+, "Allow User Scripts" on); the Firefox store build leaves `execute_script` out, and the `-firefox-full.zip` release build keeps it.
+- Supports running JavaScript directly in browser tabs via `execute_script` (useful for pulling images, links, tables, or dynamic DOM elements). `get_tab_text` needs "Read pages", an optional permission the user grants in the extension popup; `execute_script` also needs the separate "Run scripts" switch, and the user approves each script in a window that shows the code and tab (or always allows a site). Both switches are off by default. Chrome runs scripts through its User Scripts API (Chrome 138+ with "Allow User Scripts" on, or Chrome 135-137 with Developer mode); the Firefox store build leaves `execute_script` out, and the `-firefox-full.zip` release build keeps it.
 - Multiple MCP clients can share the same browsers. Host processes self-organize with an owner/follower pattern: one binds port 9876, the rest proxy through it. On owner death, followers re-elect automatically.
-- Requires Chrome (or any Chromium browser) or Firefox, Node >= 18, and an available loopback port 9876.
+- Requires Chrome (or any Chromium browser) or Firefox, Node >= 20, and an available loopback port 9876.
 - The extension and hosts are paired: run `npx -y 2manytabs-mcp-host@4.0.0 pair` and paste the printed code into the extension popup once. Both sides prove the code with an HMAC challenge before any call is sent or obeyed.
 - The extension auto-reconnects via `browser.alarms` every 30 seconds (required by MV3 idle behaviour).
 - Created by jamubc.
@@ -24,7 +24,7 @@ Important notes:
 - [Windsurf](https://windsurf.com/university/general-education/intro-to-mcp): Add to `mcp_config.json` or Settings → Cascade → MCP.
 - [Continue](https://docs.continue.dev/customize/mcp-tools): Add to `.continue/config.json` or `.continue/mcpServers/`.
 - [Cline](https://docs.cline.bot/mcp/mcp-overview): Add via the MCP Servers panel.
-- [Hermes Agent](https://github.com/all-in-aigen/hermes): `hermes mcp add 2manytabs-mcp --command "npx -y 2manytabs-mcp-host@4.0.0"`
+- [Hermes Agent](https://github.com/all-in-aigen/hermes): `hermes mcp add 2manytabs-mcp --command npx --args -y 2manytabs-mcp-host@4.0.0`
 - Any stdio MCP client: Point it at `npx -y 2manytabs-mcp-host@4.0.0`.
 
 ## Tools
@@ -37,10 +37,10 @@ Important notes:
 - [execute_script](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/execute-script.tool.js): Execute JavaScript in an open tab and return serialized results. Accepts `tab_id` (numeric or composite `chrome:12`), `script` (JS string expression), `world` (`ISOLATED` or `MAIN`), and `browser` hint.
 - [close_tabs](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/close-tabs.tool.js): Close tabs across connected browsers by `tab_ids` (numbers or composite IDs), `match`, or `duplicates: true`. Supports `dry_run: true` (sample includes URLs) and `browser` filter. `match`/`duplicates` skip pinned tabs unless `include_pinned`; closing more than 10 tabs requires `expected_count`, and a mismatch closes nothing.
 - [open_tabs](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/open-tabs.tool.js): Open new tabs in the browser given an array of `urls` and optional target `browser`.
-- [list_tab_groups](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/list-tab-groups.tool.js): List all existing native Chrome Tab Groups in the current browser session. Returns IDs, titles, colors, collapsed states, and parent window IDs.
+- [list_tab_groups](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/list-tab-groups.tool.js): List all existing native tab groups across connected browsers (Chrome; Firefox 140+). Returns IDs, titles, colors, collapsed states, and parent window IDs.
 - [group_tabs](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/group-tabs.tool.js): Group open tabs into native tab groups (Chrome; Firefox 140+). Required: `tab_ids`. Optional: `group_id`, `title`, `color`. A group lives in one window, so tabs from several windows become one matching group per window; no tab changes window and the user's active tab and window are restored. Titles over about 15 characters return a `title_note` showing the cut-off.
-- [ungroup_tabs](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/ungroup-tabs.tool.js): Remove one or more open Chrome tabs from their current native Tab Groups. Required: `tab_ids`.
-- [update_tab_group](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/update-tab-group.tool.js): Update properties of an existing native Chrome Tab Group. Required: `group_id`. Optional: `title`, `color`, `collapsed`.
+- [ungroup_tabs](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/ungroup-tabs.tool.js): Remove one or more open tabs from their current native tab groups. Required: `tab_ids`.
+- [update_tab_group](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/update-tab-group.tool.js): Update properties of an existing native tab group. Required: `group_id`. Optional: `title`, `color`, `collapsed`.
 - [activate_tab](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/activate-tab.tool.js): Bring a specific browser tab to the foreground and focus its window. Accepts `tab_id` and optional `browser`.
 - [update_tab](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/update-tab.tool.js): Modify properties of an open browser tab (`url`, `pinned`, `muted`). Accepts `tab_id` and optional `browser`.
 - [get_tab_text](https://github.com/jamubc/2ManyTabs-MCP/blob/main/native-host/tools/get-tab-text.tool.js): Extract the plain body text of a loaded browser tab via `scripting`. Required: `tab_id`.
@@ -61,5 +61,5 @@ Important notes:
 
 ## Optional
 
-- [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk): The `@modelcontextprotocol/sdk` (^1.29.0) used for tool registration, JSON Schema generation from Zod schemas, and stdio transport.
-- [Zod](https://zod.dev): Runtime schema validation library (^4.4.3) used for tool input parsing.
+- [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk): The `@modelcontextprotocol/sdk` (^1.32.2) used for tool registration, JSON Schema generation from Zod schemas, and stdio transport.
+- [Zod](https://zod.dev): Runtime schema validation library (^4.6.7) used for tool input parsing.

@@ -20,6 +20,10 @@ export function pairingCodeFile(env = process.env) {
 
 export function loadPairingCode(file = pairingCodeFile()) {
   try {
+    const existing = fs.readFileSync(file, 'utf8').trim();
+    if (existing.length >= 16) return existing;
+    fs.writeFileSync(file, crypto.randomBytes(24).toString('base64url'), { mode: 0o600 });
+    fs.chmodSync(file, 0o600);
     return fs.readFileSync(file, 'utf8').trim();
   } catch (err) {
     if (err.code !== 'ENOENT') throw err;
@@ -55,9 +59,14 @@ export function challenge(socket, code, onAuthed, onOtherProtocol = () => {}) {
   socket.on('close', () => clearTimeout(timer));
   socket.once('message', (raw) => {
     clearTimeout(timer);
+    const text = typeof raw === 'string' ? raw : raw.toString('utf8');
+    if (text.length > 4096) {
+      socket.close(BAD_PAIRING, 'Auth payload too large');
+      return;
+    }
     let msg = {};
-    try { msg = JSON.parse(raw); } catch { /* rejected below */ }
-    if (msg.type !== 'auth' || typeof msg.nonce !== 'string' || !proofMatches(code, 'client', nonce, msg.proof)) {
+    try { msg = JSON.parse(text); } catch {}
+    if (msg.type !== 'auth' || typeof msg.nonce !== 'string' || msg.nonce.length < 16 || msg.nonce.length > 128 || !proofMatches(code, 'client', nonce, msg.proof)) {
       socket.close(BAD_PAIRING, 'Wrong pairing code');
       return;
     }

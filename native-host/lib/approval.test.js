@@ -116,4 +116,17 @@ describe('askToRun', () => {
     await assert.rejects(result, /declined/);
     assert.equal(page(id).request(), null);
   });
+
+  it('serializes concurrent prompts and reuses always-allow for queued calls on the same site', async () => {
+    const qTab = { title: 'Queue', url: 'https://queue.test/one' };
+    const before = opened.length;
+    const first = askToRun(qTab, '1');
+    const second = askToRun({ title: 'Queue 2', url: 'https://queue.test/two' }, '2');
+    await settle();
+    assert.equal(opened.length, before + 1, 'only one approval window opens at a time');
+    const id = opened.at(-1).split('#')[1];
+    page(id).answer('always');
+    await Promise.all([first, second]);
+    assert.equal(opened.length, before + 1, 'queued call for the same site does not open a second window');
+  });
 });

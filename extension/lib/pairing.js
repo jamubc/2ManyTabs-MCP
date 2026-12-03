@@ -17,6 +17,13 @@ export async function proof(code, role, nonce) {
   return hex(await crypto.subtle.sign('HMAC', key, encoder.encode(`${role}:${nonce}`)));
 }
 
+function sameHex(a, b) {
+  if (typeof a !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 // Feed it every message until `authed`; each step says what to do: { send }, { authed }, or { reject }.
 // The host's expected proof is computed up front so 'welcome' sets `authed` synchronously, before
 // any message that follows it can be read as unauthenticated.
@@ -24,16 +31,18 @@ export async function startHandshake(code) {
   const nonce = newNonce();
   const hostProof = await proof(code, 'host', nonce);
   let authed = false;
+  let challenged = false;
   let hostProtocol = 0;
   return {
     get authed() { return authed; },
     get hostProtocol() { return hostProtocol; },
     async receive(msg) {
-      if (msg.type === 'welcome' && msg.proof === hostProof) {
+      if (challenged && !authed && msg.type === 'welcome' && sameHex(msg.proof, hostProof)) {
         authed = true;
         return { authed: true };
       }
-      if (msg.type === 'challenge' && typeof msg.nonce === 'string') {
+      if (!challenged && !authed && msg.type === 'challenge' && typeof msg.nonce === 'string' && msg.nonce.length >= 16 && msg.nonce.length <= 128) {
+        challenged = true;
         hostProtocol = msg.protocol ?? 0;
         return { send: { type: 'auth', nonce, proof: await proof(code, 'client', msg.nonce), protocol: PROTOCOL } };
       }

@@ -10,7 +10,7 @@ Text and answers to paste into the Chrome Web Store, Microsoft Edge Add-ons and 
 - **Support:** https://github.com/jamubc/2ManyTabs-MCP/issues
 - **Privacy policy:** https://github.com/jamubc/2ManyTabs-MCP/blob/main/PRIVACY.md
 - **Category:** Chrome: Productivity (Tools). Edge: Productivity. AMO: Tabs.
-- **Icons:** Chrome store icon `store/store-icon-128.png`; Edge logo `store/edge-logo-300.png`; AMO uses the manifest icons.
+- **Icons:** Chrome store icon `store/chrome-icon-128.png`; Edge logo `store/edge-logo-300.png`; AMO uses the manifest icons. All are made from `branding/icon.svg` by `branding/generate-icons.sh`.
 - **Screenshots:** 1280x800, at least one: the popup connected, a tab clean-up in an AI client, the "Run this script?" window (Chrome and Edge only).
 
 ## Description (Chrome)
@@ -94,7 +94,7 @@ Lets the user's own AI agent, through an MCP server running on the user's comput
 | `tabGroups` | Creates and renames native tab groups when the user asks the agent to group tabs. |
 | `storage` | Keeps the extension's settings, the pairing code and the connection status in local extension storage. |
 | `alarms` | Reconnects to the local MCP server every 30 seconds when it starts after the browser. |
-| Host `http://localhost/*`, `http://127.0.0.1/*` | Connects to the 2ManyTabs MCP server on 127.0.0.1:9876 on the user's own computer. The extension contacts nothing else. |
+| Host `http://127.0.0.1/*` | Connects to the 2ManyTabs MCP server on 127.0.0.1:9876 on the user's own computer. The extension contacts nothing else. |
 | Optional `scripting` and `*://*/*` | "Read pages": reads the visible text of a tab the agent asks about. Requested only when the user turns on Read pages in the popup, and removed when they turn it off. |
 | Optional `userScripts` | "Run scripts": runs a script the user has approved in a confirmation window that shows the code and the tab, through the User Scripts API. Requested only when the user turns on Run scripts. |
 
@@ -107,7 +107,7 @@ Only through the User Scripts API, and only for scripts the user approves. When 
 
 **Test instructions:**
 ```
-The extension needs its local server (Node.js 18 or newer):
+The extension needs its local server (Node.js 20 or newer):
 1. In a terminal run: npx -y 2manytabs-mcp-host@4.0.0 pair
    Copy the printed code, open the extension popup, paste it into Pairing code and choose Save.
 2. Start the server with a tool UI: npx -y @modelcontextprotocol/inspector npx -y 2manytabs-mcp-host@4.0.0
@@ -127,7 +127,7 @@ This extension is a bridge between the user's own AI agent and their tabs. It co
 
 Source: the attached sources zip. Build with: npm ci && npm run build-for-amo (output in .output/firefox-mv2/). Steps and requirements are in its README.md.
 
-To test (Node.js 18 or newer):
+To test (Node.js 20 or newer):
 1. Run: npx -y 2manytabs-mcp-host@4.0.0 pair
    Paste the printed code into the extension popup (Pairing code, Save).
 2. Run: npx -y @modelcontextprotocol/inspector npx -y 2manytabs-mcp-host@4.0.0
