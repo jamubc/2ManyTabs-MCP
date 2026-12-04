@@ -1,10 +1,10 @@
 # Privacy Policy
 
-Effective 2 December 2026. Applies to the 2ManyTabs MCP browser extension and the `2manytabs-mcp-host` server.
+Effective 3 December 2026. Applies to the 2ManyTabs MCP browser extension and the `2manytabs-mcp-host` server.
 
 ## The short version
 
-2ManyTabs MCP has no servers, accounts, analytics or ads. The extension sends your tab information only to the 2ManyTabs MCP server running on your own computer, and only when the AI app you connected asks for it. The developer never receives any of it.
+2ManyTabs MCP has no hosted service, accounts, analytics or ads. The extension sends your tab information only to the 2ManyTabs MCP server running on your own computer, and only when the AI app you connected asks for it. The developer never receives any of it.
 
 ## What the extension reads
 
@@ -20,7 +20,7 @@ Effective 2 December 2026. Applies to the 2ManyTabs MCP browser extension and th
 ## What is stored
 
 - **In the browser:** the extension keeps its settings, the pairing code, any sites where you chose to always allow scripts, and the current connection status in its own extension storage.
-- **On your computer:** when your AI app saves a record of your open tabs (to reopen them later), the server writes the tab addresses, titles and tab groups to a file in your user's app-data folder that only your account can read. Tabs in private windows are never written. The pairing code is kept next to those records. Delete the files to remove them.
+- **On your computer:** when your AI app calls `snapshot_tabs` (to reopen tabs later), the server writes each tab's address, title, window, tab group, whether it is pinned and when it was last used to a file in your user's app-data folder that only your account can read. Tabs in private windows are never written. The pairing code is kept next to those records. Delete the files to remove them.
 
 Nothing is sold, shared with anyone else or used for advertising, and nothing is sent to the developer.
 

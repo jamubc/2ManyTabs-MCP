@@ -1,6 +1,6 @@
 # Store listings
 
-Text and answers to paste into the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons (AMO) dashboards. Upload `-chrome.zip` to Chrome and Edge, and `-firefox.zip` plus `-sources.zip` to AMO; never the `-firefox-full.zip`, which runs scripts and is for GitHub releases only. Submit only after the same version of `2manytabs-mcp-host` is on npm, because reviewers install it.
+Text and answers to paste into the Chrome Web Store and Firefox Add-ons (AMO) dashboards. Edge and other Chromium browsers install the Chrome Web Store version. Upload `-chrome.zip` to Chrome, and `-firefox.zip` plus `-sources.zip` to AMO; never the `-firefox-full.zip`, which runs scripts and is for GitHub releases only. Submit only after the same version of `2manytabs-mcp-host` is on npm, because reviewers install it.
 
 ## Shared
 
@@ -9,9 +9,9 @@ Text and answers to paste into the Chrome Web Store, Microsoft Edge Add-ons and 
 - **Homepage:** https://github.com/jamubc/2ManyTabs-MCP
 - **Support:** https://github.com/jamubc/2ManyTabs-MCP/issues
 - **Privacy policy:** https://github.com/jamubc/2ManyTabs-MCP/blob/main/PRIVACY.md
-- **Category:** Chrome: Productivity (Tools). Edge: Productivity. AMO: Tabs.
-- **Icons:** Chrome store icon `store/chrome-icon-128.png`; Edge logo `store/edge-logo-300.png`; AMO uses the manifest icons. All are made from `branding/icon.svg` by `branding/generate-icons.sh`.
-- **Screenshots:** 1280x800, at least one: the popup connected, a tab clean-up in an AI client, the "Run this script?" window (Chrome and Edge only).
+- **Category:** Chrome: Productivity (Tools). AMO: Tabs.
+- **Icons:** Chrome store icon `store/chrome-icon-128.png`; AMO uses the manifest icons. All are made from `branding/icon.svg` by `branding/generate-icons.sh`.
+- **Screenshots:** 1280x800, at least one: the popup connected, a tab clean-up in an AI client, the "Run this script?" window (Chrome only).
 
 ## Description (Chrome)
 
@@ -25,34 +25,11 @@ What your agent can do
 - Run a script in a page, once you turn on Run scripts and approve that exact script (Chrome 135 or newer)
 
 How it works
-The extension talks only to the 2ManyTabs MCP server running on your own computer, paired with a code only you have. There are no servers, accounts or analytics: your tabs go to the AI app you connected and nowhere else. Reading pages and running scripts are off until you turn them on, and each script runs only after you approve it, once or always for that site.
+The extension talks only to the 2ManyTabs MCP server running on your own computer, paired with a code only you have. 2ManyTabs has no hosted service, accounts or analytics. Tab data goes to the AI app you connected, which may send it to its AI provider. Reading pages and running scripts are off until you turn them on, and each script runs only after you approve it, once or always for that site.
 
 Setup
-1. Add the server to your MCP client: npx -y 2manytabs-mcp-host@4.0.0
-2. Run npx -y 2manytabs-mcp-host@4.0.0 pair and paste the code into the extension popup.
-
-Open source (MIT): https://github.com/jamubc/2ManyTabs-MCP
-```
-
-## Description (Edge)
-
-Edge rejects listings that name other browsers, so this one doesn't.
-
-```
-2ManyTabs MCP lets your AI agent (Claude, Cursor, or any MCP client) see and tidy your browser tabs. Say "I have too many tabs" and it sorts them into clusters by site, saves a record first, closes only what you confirm, and keeps the few real to-dos.
-
-What your agent can do
-- List, search and count your tabs across windows
-- Group tabs into native tab groups, close duplicates and stale tabs, and reopen them from a saved record
-- Read a page's text, once you turn on Read pages
-- Run a script in a page, once you turn on Run scripts and approve that exact script
-
-How it works
-The extension talks only to the 2ManyTabs MCP server running on your own computer, paired with a code only you have. There are no servers, accounts or analytics: your tabs go to the AI app you connected and nowhere else. Reading pages and running scripts are off until you turn them on, and each script runs only after you approve it, once or always for that site.
-
-Setup
-1. Add the server to your MCP client: npx -y 2manytabs-mcp-host@4.0.0
-2. Run npx -y 2manytabs-mcp-host@4.0.0 pair and paste the code into the extension popup.
+1. Add the server to your MCP client: npx -y 2manytabs-mcp-host@latest
+2. Run npx -y 2manytabs-mcp-host@latest pair and paste the code into the extension popup.
 
 Open source (MIT): https://github.com/jamubc/2ManyTabs-MCP
 ```
@@ -70,16 +47,16 @@ What your agent can do
 - Read a page's text, once you turn on Read pages
 
 How it works
-The extension talks only to the 2ManyTabs MCP server running on your own computer, paired with a code only you have. There are no servers, accounts or analytics: your tabs go to the AI app you connected and nowhere else. Firefox asks before the extension shares browsing activity, and again before Read pages shares page text.
+The extension talks only to the 2ManyTabs MCP server running on your own computer, paired with a code only you have. 2ManyTabs has no hosted service, accounts or analytics. Tab data goes to the AI app you connected, which may send it to its AI provider. Firefox asks before the extension shares browsing activity, and again before Read pages shares page text.
 
 Setup
-1. Add the server to your MCP client: npx -y 2manytabs-mcp-host@4.0.0
-2. Run npx -y 2manytabs-mcp-host@4.0.0 pair and paste the code into the extension popup.
+1. Add the server to your MCP client: npx -y 2manytabs-mcp-host@latest
+2. Run npx -y 2manytabs-mcp-host@latest pair and paste the code into the extension popup.
 
 Open source (MIT): https://github.com/jamubc/2ManyTabs-MCP
 ```
 
-## Chrome and Edge: privacy answers
+## Chrome: privacy answers
 
 **Single purpose:**
 ```
