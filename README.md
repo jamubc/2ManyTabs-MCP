@@ -18,7 +18,7 @@ An MCP server and browser extension that let your AI agent tame your overflowing
 >   <tr>
 >     <td><img src="store/chrome-icon-128.png" width="64" height="64" alt="2ManyTabs MCP icon"></td>
 >     <td>
->       <a href="https://chromewebstore.google.com/detail/kgbgjfadbmokoibpcopfgfhpkibjhbgi"><img alt="Chrome Web Store: in review" src="https://img.shields.io/badge/Chrome_Web_Store-in_review-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white"></a><br>
+>       <a href="https://chromewebstore.google.com/detail/kgbgjfadbmokoibpcopfgfhpkibjhbgi"><img alt="Chrome Web Store: Released!" src="https://img.shields.io/badge/Chrome_Web_Store-in_review-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white"></a><br>
 >       <a href="https://addons.mozilla.org/firefox/addon/2manytabs-mcp/"><img alt="Firefox Add-ons: in review" src="https://img.shields.io/badge/Firefox_Add--ons-in_review-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white"></a>
 >     </td>
 >   </tr>
