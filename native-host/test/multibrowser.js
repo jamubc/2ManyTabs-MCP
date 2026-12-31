@@ -13,6 +13,7 @@ assert(bridgeStatus().role === 'owner', 'lone host became OWNER');
 
 const chromeTabsExtra = [];
 
+let chromeMove = null;
 const chromeStatus = [];
 const chromeActivity = [];
 const chromeExt = await connectPaired(`ws://127.0.0.1:${PORT}/?browser=chrome&name=Chrome&instance=chrome_inst`, {
@@ -21,6 +22,7 @@ const chromeExt = await connectPaired(`ws://127.0.0.1:${PORT}/?browser=chrome&na
   if (msg.type === 'status') chromeStatus.push(msg);
   if (msg.type === 'activity') chromeActivity.push(msg);
   if (msg.type) return;
+  if (msg.action === 'move_tabs') chromeMove = msg;
   if (msg.action === 'query_tabs') {
     chromeExt.send(JSON.stringify({
       id: msg.id,
@@ -109,6 +111,17 @@ assert(/more than one browser/.test(err?.message), 'Bare id owned by two browser
 err = null;
 try { await callExtension('group_tabs', { tab_ids: ['chrome:10', 'firefox:21'] }); } catch (e) { err = e; }
 assert(/different browsers/.test(err?.message), 'Grouping tabs across browsers is refused');
+
+err = null;
+try { await callExtension('move_tabs', { tab_ids: ['chrome:10', 'firefox:21'], window_id: 1 }); } catch (e) { err = e; }
+assert(/between browsers/.test(err?.message), 'Moving tabs between browsers is refused');
+
+err = null;
+try { await callExtension('move_tabs', { tab_ids: ['chrome:10'], group_id: 'firefox:5' }); } catch (e) { err = e; }
+assert(/between browsers/.test(err?.message), 'Moving a tab into another browser\'s group is refused');
+
+await callExtension('move_tabs', { tab_ids: ['chrome:10', 11], group_id: 'chrome:5' });
+assert(JSON.stringify([chromeMove?.tab_ids, chromeMove?.group_id]) === '[[10,11],5]', 'move_tabs reaches the browser with plain tab and group ids');
 
 const ug = await callExtension('ungroup_tabs', { tab_ids: ['chrome:10', 'firefox:21'] });
 assert(ug?.ungrouped === 2, 'ungroup_tabs batches per browser and sums results');

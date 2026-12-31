@@ -353,14 +353,18 @@ async function routeCall(action, params = {}, agent = 0) {
     }, (client) => forgetClient(groupClientIndex, client.id), agent);
   }
 
-  if (action === 'group_tabs') {
+  if (action === 'group_tabs' || action === 'move_tabs') {
     const batches = batchByClient(params.tab_ids, params.browser);
     let groupTarget = null;
     if (params.group_id !== undefined) {
       groupTarget = resolveTarget(params.group_id, params.browser, groupClientIndex, 'group');
       batches.set(groupTarget.client, batches.get(groupTarget.client) ?? []);
     }
-    if (batches.size > 1) throw new Error('Cannot group tabs from different browsers into one group.');
+    if (batches.size > 1) {
+      throw new Error(action === 'move_tabs'
+        ? 'Cannot move tabs between browsers.'
+        : 'Cannot group tabs from different browsers into one group.');
+    }
     const [[client, ids]] = batches;
     const res = await sendToClient(client, action, withoutBrowser(params, { tab_ids: ids, group_id: groupTarget?.cleanId }));
     if (res && typeof res.groupId === 'number') noteOwner(groupClientIndex, res.groupId, client.id);

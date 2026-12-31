@@ -14,6 +14,7 @@ const ACTION_NAMES = {
   open_tabs: 'open tabs',
   group_tabs: 'group tabs',
   ungroup_tabs: 'ungroup tabs',
+  move_tabs: 'move tabs',
   update_group: 'edit a group',
   activate_tab: 'switch tab',
   update_tab: 'edit a tab',

@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `move_tabs` moves open tabs to another window, or into a tab group in another window, without reloading them. `group_tabs` still never moves a tab out of its window. Needs both the extension and the host from this version.
+
 ## [4.0.0] - 2026-12-03
 
 ### Security
