@@ -4,6 +4,7 @@ import { openTabsTool }  from './open-tabs.tool.js';
 import { listTabGroupsTool } from './list-tab-groups.tool.js';
 import { groupTabsTool } from './group-tabs.tool.js';
 import { ungroupTabsTool } from './ungroup-tabs.tool.js';
+import { moveTabsTool } from './move-tabs.tool.js';
 import { updateTabGroupTool } from './update-tab-group.tool.js';
 import { activateTabTool } from './activate-tab.tool.js';
 import { updateTabTool } from './update-tab.tool.js';
@@ -25,6 +26,7 @@ export const toolRegistry = [
   listTabGroupsTool,
   groupTabsTool,
   ungroupTabsTool,
+  moveTabsTool,
   updateTabGroupTool,
   activateTabTool,
   updateTabTool,

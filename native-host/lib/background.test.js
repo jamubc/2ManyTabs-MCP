@@ -1,4 +1,4 @@
-import { describe, it, before } from 'node:test';
+import { describe, it, before, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 
@@ -53,13 +53,14 @@ globalThis.WebSocket = class {
   close() {}
 };
 
-let queryTabs, openTabs, groupTabs, updateGroup, updateTab, getTabText, executeScript, executeUserScript;
+let queryTabs, openTabs, groupTabs, moveTabs, updateGroup, updateTab, getTabText, executeScript, executeUserScript;
 
 before(async () => {
   const bg = await import('../../extension/lib/tab-ops.js');
   queryTabs = bg.queryTabs;
   openTabs = bg.openTabs;
   groupTabs = bg.groupTabs;
+  moveTabs = bg.moveTabs;
   updateGroup = bg.updateGroup;
   updateTab = bg.updateTab;
   getTabText = bg.getTabText;
@@ -177,6 +178,133 @@ describe('groupTabs', () => {
     assert.deepEqual(activated, [{ id: 1, props: { active: true } }]);
     assert.deepEqual(focusedWindows, [{ id: 10, props: { focused: true } }]);
     delete browser.windows.getLastFocused;
+  });
+});
+
+describe('moveTabs', () => {
+  // A small browser with windows 10 and 20, and group 7 ("Work") in window 20.
+  // Like a real one, it activates another tab when the active tab leaves a
+  // window, and drops a window once it has no tabs.
+  function fakeWindows(tabs, focusedWindow = 10) {
+    const state = { tabs: tabs.map(t => ({ groupId: -1, active: false, pinned: false, incognito: false, ...t })), focusedWindow };
+    const leave = (ids, windowId, groupId) => {
+      for (const id of ids) Object.assign(state.tabs.find(t => t.id === id), { windowId, groupId, active: false });
+      for (const w of new Set(state.tabs.map(t => t.windowId))) {
+        const inWindow = state.tabs.filter(t => t.windowId === w);
+        if (!inWindow.some(t => t.active)) inWindow[0].active = true;
+      }
+      if (!state.tabs.some(t => t.windowId === state.focusedWindow)) state.focusedWindow = windowId;
+    };
+    const saved = { tabs: browser.tabs, tabGroups: browser.tabGroups, windows: browser.windows };
+    browser.tabs = {
+      ...saved.tabs,
+      query: async () => state.tabs.map(t => ({ ...t })),
+      move: async (ids, { windowId }) => leave([].concat(ids), windowId, -1),
+      group: async ({ tabIds, groupId }) => { leave(tabIds, 20, groupId); state.focusedWindow = 20; return groupId; },
+      update: async (id, { active }) => {
+        const tab = state.tabs.find(t => t.id === id);
+        for (const t of state.tabs) if (active && t.windowId === tab.windowId) t.active = t.id === id;
+      },
+    };
+    browser.tabGroups = { ...saved.tabGroups, get: async () => ({ id: 7, windowId: 20, title: 'Work', color: 'blue' }) };
+    browser.windows = {
+      getLastFocused: async () => ({ id: state.focusedWindow }),
+      update: async (id) => {
+        if (!state.tabs.some(t => t.windowId === id)) throw new Error(`No window with id: ${id}.`);
+        state.focusedWindow = id;
+      },
+    };
+    restore = () => Object.assign(browser, saved);
+    state.windowOf = (id) => state.tabs.find(t => t.id === id).windowId;
+    state.activeIn = (w) => state.tabs.filter(t => t.windowId === w && t.active).map(t => t.id);
+    return state;
+  }
+  let restore = () => {};
+  afterEach(() => restore());
+
+  const twoWindows = () => [
+    { id: 1, windowId: 10, active: true }, { id: 2, windowId: 10 }, { id: 3, windowId: 10 },
+    { id: 4, windowId: 20, active: true, groupId: 7 },
+  ];
+
+  it('moves tabs to another window', async () => {
+    const state = fakeWindows(twoWindows());
+    const result = await moveTabs([2, 3], 20, undefined);
+    assert.deepEqual([state.windowOf(2), state.windowOf(3)], [20, 20]);
+    assert.deepEqual(result, { moved: 2, skipped: 0, windowId: 20, windowsClosed: 0 });
+  });
+
+  it('moves tabs into a group in another window', async () => {
+    const state = fakeWindows(twoWindows());
+    const result = await moveTabs([2], undefined, 7);
+    assert.equal(state.windowOf(2), 20);
+    assert.equal(state.tabs.find(t => t.id === 2).groupId, 7);
+    assert.deepEqual(result, { moved: 1, skipped: 0, windowId: 20, groupId: 7, windowsClosed: 0 });
+  });
+
+  it('needs exactly one target', async () => {
+    const state = fakeWindows(twoWindows());
+    await assert.rejects(() => moveTabs([2], undefined, undefined), /either window_id or group_id/);
+    await assert.rejects(() => moveTabs([2], 20, 7), /either window_id or group_id/);
+    assert.equal(state.windowOf(2), 10);
+  });
+
+  it('refuses an empty list and ids that are all closed', async () => {
+    fakeWindows(twoWindows());
+    await assert.rejects(() => moveTabs([], 20, undefined), /at least one tab ID/);
+    await assert.rejects(() => moveTabs([98, 99], 20, undefined), /valid\/open/);
+  });
+
+  it('refuses a window that is not open', async () => {
+    fakeWindows(twoWindows());
+    await assert.rejects(() => moveTabs([2], 55, undefined), /Window 55 is not open/);
+  });
+
+  it('skips closed tabs, repeated ids and tabs already in the target', async () => {
+    const state = fakeWindows(twoWindows());
+    const result = await moveTabs([2, 2, 4, 99], 20, undefined);
+    assert.equal(result.moved, 1);
+    assert.equal(result.skipped, 2);
+    assert.equal(state.tabs.find(t => t.id === 4).groupId, 7, 'a tab already there keeps its group');
+  });
+
+  it('refuses pinned tabs and moves nothing, because a move would unpin them', async () => {
+    const state = fakeWindows([...twoWindows(), { id: 5, windowId: 10, pinned: true }]);
+    await assert.rejects(() => moveTabs([2, 5], 20, undefined), /pinned.*Nothing was moved/s);
+    assert.equal(state.windowOf(2), 10);
+  });
+
+  it('refuses to mix private and normal windows and moves nothing', async () => {
+    const state = fakeWindows([...twoWindows(), { id: 6, windowId: 30, active: true, incognito: true }]);
+    await assert.rejects(() => moveTabs([2, 6], 20, undefined), /private.*Nothing was moved/s);
+    assert.equal(state.windowOf(2), 10);
+  });
+
+  it('leaves the user on the tab and window they were on', async () => {
+    const state = fakeWindows(twoWindows());
+    await moveTabs([2], undefined, 7);
+    assert.equal(state.focusedWindow, 10);
+    assert.deepEqual(state.activeIn(10), [1]);
+    assert.deepEqual(state.activeIn(20), [4]);
+  });
+
+  it('does not switch the target window to a moved tab that was active', async () => {
+    const state = fakeWindows(twoWindows());
+    await moveTabs([1], 20, undefined);
+    assert.deepEqual(state.activeIn(20), [4]);
+  });
+
+  it('reports windows that closed because every tab left, even the focused one', async () => {
+    const state = fakeWindows(twoWindows());
+    const result = await moveTabs([1, 2, 3], 20, undefined);
+    assert.equal(result.windowsClosed, 1);
+    assert.equal(state.focusedWindow, 20);
+  });
+
+  it('counts only the tabs that really arrived', async () => {
+    fakeWindows(twoWindows());
+    browser.tabs.move = async () => {};
+    await assert.rejects(() => moveTabs([2], 20, undefined), /did not move/);
   });
 });
 

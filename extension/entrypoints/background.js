@@ -1,5 +1,5 @@
 import {
-  queryTabs, closeTabs, openTabs, groupTabs, ungroupTabs,
+  queryTabs, closeTabs, openTabs, groupTabs, ungroupTabs, moveTabs,
   queryGroups, updateGroup, activateTab, updateTab, getTabText,
   executeScript, executeUserScript, scriptTarget, requireUserScripts,
 } from '../lib/tab-ops.js';
@@ -220,6 +220,7 @@ export default defineBackground(() => {
       case 'open_tabs':     return openTabs(msg.urls);
       case 'group_tabs':    return groupTabs(msg.tab_ids, msg.group_id, msg.title, msg.color);
       case 'ungroup_tabs':  return ungroupTabs(msg.tab_ids);
+      case 'move_tabs':     return moveTabs(msg.tab_ids, msg.window_id, msg.group_id);
       case 'query_groups':  return queryGroups();
       case 'update_group':  return updateGroup(msg.group_id, msg.title, msg.color, msg.collapsed);
       case 'activate_tab':    return activateTab(msg.tab_id);

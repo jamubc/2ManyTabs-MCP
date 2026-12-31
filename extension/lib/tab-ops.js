@@ -172,6 +172,68 @@ export async function groupTabs(tabIds, groupId, title, color) {
   return { groupId: groupIds[0], groupIds, grouped: ids.length, windows: byWindow.size };
 }
 
+// Moving tabs between windows, only when asked for: groupTabs never does it.
+// Everything is checked before the first tab moves, so a refusal changes nothing.
+export async function moveTabs(tabIds, windowId, groupId) {
+  if (!Array.isArray(tabIds) || tabIds.length === 0) {
+    throw new Error('Provide at least one tab ID to move.');
+  }
+  const toGroup = typeof groupId === 'number';
+  if (toGroup === (typeof windowId === 'number')) {
+    throw new Error('Provide either window_id or group_id as the target, not both.');
+  }
+  if (toGroup) requireTabGroups();
+
+  const all = await browser.tabs.query({});
+  const asked = new Set(tabIds);
+  const live = all.filter(t => asked.has(t.id));
+  if (live.length === 0) {
+    throw new Error('None of the provided tab IDs are valid/open.');
+  }
+
+  const targetWindowId = toGroup ? (await browser.tabGroups.get(groupId)).windowId : windowId;
+  const inTarget = all.find(t => t.windowId === targetWindowId);
+  if (!inTarget) throw new Error(`Window ${targetWindowId} is not open.`);
+
+  const arrived = t => t.windowId === targetWindowId && (!toGroup || t.groupId === groupId);
+  const moving = new Set(live.filter(t => !arrived(t)).map(t => t.id));
+  const ids = [...asked].filter(id => moving.has(id));
+  const movingTabs = live.filter(t => moving.has(t.id));
+
+  const pinned = movingTabs.filter(t => t.pinned).map(t => t.id);
+  if (pinned.length > 0) {
+    throw new Error(`Moving would unpin pinned tabs (${pinned.join(', ')}). Leave them out, or unpin them first. Nothing was moved.`);
+  }
+  if (movingTabs.some(t => !!t.incognito !== !!inTarget.incognito)) {
+    throw new Error('Tabs cannot move between private and normal windows. Nothing was moved.');
+  }
+
+  // Windows left without tabs close, so there is nothing to go back to in them.
+  const staying = new Set(all.filter(t => !moving.has(t.id)).map(t => t.windowId));
+  const closing = new Set(movingTabs.map(t => t.windowId).filter(id => id !== targetWindowId && !staying.has(id)));
+  const focusedWindowId = await lastFocusedWindowId();
+  const activeIds = all.filter(t => t.active && !moving.has(t.id)).map(t => t.id);
+
+  if (ids.length > 0) {
+    if (toGroup) await browser.tabs.group({ tabIds: ids, groupId });
+    else await browser.tabs.move(ids, { windowId, index: -1 });
+    await restoreFocus(activeIds, closing.has(focusedWindowId) ? null : focusedWindowId);
+
+    const missed = (await browser.tabs.query({})).filter(t => moving.has(t.id) && !arrived(t));
+    if (missed.length > 0) {
+      throw new Error(`The browser did not move ${missed.length} of ${ids.length} tab(s): ${missed.map(t => t.id).join(', ')}.`);
+    }
+  }
+
+  return {
+    moved: ids.length,
+    skipped: asked.size - ids.length,
+    windowId: targetWindowId,
+    ...(toGroup ? { groupId } : {}),
+    windowsClosed: closing.size,
+  };
+}
+
 export async function ungroupTabs(tabIds) {
   requireTabGroups();
 

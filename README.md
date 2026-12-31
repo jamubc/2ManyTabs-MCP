@@ -206,6 +206,7 @@ Learn more: [MCP specification: Tools](https://modelcontextprotocol.io/specifica
 | `list_tab_groups`   | Lists native tab groups with `title_query` filter                                                                                                                                                                                |
 | `group_tabs`        | Puts tabs into a new or existing tab group with `title` and `color`. Tabs stay in their own windows (one matching group per window) and you're left on the tab you were on                                                       |
 | `ungroup_tabs`      | Removes tabs from their groups                                                                                                                                                                                                   |
+| `move_tabs`         | Moves tabs to another window (`window_id`) or into a group in another window (`group_id`) without reloading them. Refuses pinned tabs; a window left empty closes                                                                |
 | `update_tab_group`  | Changes a group's `title`, `color` or `collapsed` state                                                                                                                                                                          |
 
 ### Prompts
